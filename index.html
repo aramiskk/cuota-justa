@@ -247,7 +247,7 @@ section.block.collapsed>*:not(h2){display:none}
   var missing=0;
   var utOf=function(x){var e=x.events||{};return(x.unique_tournaments&&x.unique_tournaments.id)||e.uniqueTournamentId||(x.tournaments&&x.tournaments.uniqueTournamentId)};
   var badComp=/Women|Femen|F[ée]minin|Frauen|Reserve|Youth|U-?1\d|U-?2[0-3]|Primavera|Juvenil|Amateur/i;
-  function refOf(x){return x&&x.refereeName?{n:x.refereeName,avg:x.refereeAvgCards!=null?Math.round(+x.refereeAvgCards*100)/100:null,g:x.refereeGames||null,y:x.refereeYellowCards||null,r:x.refereeRedCards||null}:null}
+  function refOf(x){return x&&x.refereeName?{id:(x.events&&x.events.refereeId)||null,n:x.refereeName,avg:x.refereeAvgCards!=null?Math.round(+x.refereeAvgCards*100)/100:null,g:x.refereeGames||null,y:x.refereeYellowCards||null,r:x.refereeRedCards||null}:null}
   function mkFx(x,nowS){var e=x.events;return{ref:refOf(x),id:e.id,r:e.roundInfo||null,ts:+e.timeStartTimestamp,h:{id:x.homeTeam.id,iid:x.homeTeam.internalId,name:x.homeTeam.name},a:{id:x.awayTeam.id,iid:x.awayTeam.internalId,name:x.awayTeam.name},lu:{},
     fin:(e.status!=='notstarted'||+e.timeStartTimestamp<=nowS)?1:0,cut:utOf(x),comp:(x.tournaments&&x.tournaments.name)||'',slug:e.roundSlug||'',cid:e.customId||'',g:(x.homeTeam.gender==='F'||x.awayTeam.gender==='F')?'F':''}}
   async function J(u,opt){
@@ -327,7 +327,7 @@ section.block.collapsed>*:not(h2){display:none}
         comp:(E.tournaments&&E.tournaments.name)||(E.unique_tournaments&&E.unique_tournaments.name)||'',fin:e.status&&e.status!=='notstarted'?1:0}];
       fx[0].g=(E.homeTeam.gender==='F'||E.awayTeam.gender==='F')?'F':(E.homeTeam.gender||'');
       fx[0].cut=eut;fx[0].slug=e.roundSlug||'';fx[0].cid=e.customId||'';var nowS=Math.floor(Date.now()/1000),WIN=null;
-      if(e.refereeId){var RF=await J('/api/referee/'+e.refereeId,true),rd=RF&&RF.data;if(rd&&rd.games)fx[0].ref={n:rd.name,avg:Math.round(rd.yellowCards/rd.games*100)/100,g:rd.games,y:rd.yellowCards,r:rd.redCards,career:1}}
+      if(e.refereeId){var RF=await J('/api/referee/'+e.refereeId,true),rd=RF&&RF.data;if(rd)fx[0].ref={id:e.refereeId,n:rd.name}}
       NT=eut===10783||!!(E.homeTeam.national&&E.awayTeam.national);
       if(NT){fx[0].h.iid=E.homeTeam.internalId;fx[0].a.iid=E.awayTeam.internalId;if(eut===10783)fx[0].grp=fx[0].comp}
     }else{
@@ -406,6 +406,17 @@ section.block.collapsed>*:not(h2){display:none}
     }
     var RP=((PAST&&PAST.data)||[]).concat(WIN||[]);
     fx.forEach(function(f){if(f.ref)return;var x=RP.find(function(x){return x.events&&x.events.id===f.id});var r=refOf(x);if(r)f.ref=r});
+    // Árbitros: solo amarillas y solo partidos de esta temporada
+    var now2=new Date(),yy=now2.getUTCFullYear()%100,mo=now2.getUTCMonth(),cur=mo>=6?[yy,yy+1]:[yy-1,yy];
+    var isCur=function(y){y=String(y||'');var m=y.match(/(\d{2,4})\s*\/\s*(\d{2,4})/);if(m)return(+m[1]%100)===cur[0]&&(+m[2]%100)===cur[1];var c=y.match(/\d{4}/);return!!c&&(+c[0]%100)===now2.getUTCFullYear()%100};
+    var rids=Array.from(new Set(fx.filter(function(f){return!f.fin&&f.ref&&f.ref.id}).map(function(f){return f.ref.id}))),RS={};n=0;
+    await pool(rids,async function(rid){
+      var RI=await J('/api/referee/'+rid+'/incidents?limit=40',true);say('Árbitros: '+(++n)+' de '+rids.length);
+      var ms=((RI&&RI.data)||[]).filter(function(x){return x.events&&x.events.status==='finished'&&x.incidents&&x.seasons&&isCur(x.seasons.year||x.seasons.name)});
+      var ys=ms.map(function(x){var i=x.incidents;return(i.homeYellowCardsPeriod1||0)+(i.homeYellowCardsPeriod2||0)+(i.awayYellowCardsPeriod1||0)+(i.awayYellowCardsPeriod2||0)});
+      RS[rid]={g:ys.length,y:ys.reduce(function(a,b){return a+b},0),last:ys.slice(0,10)};
+    });
+    fx.forEach(function(f){if(!f.ref||!f.ref.id||!RS[f.ref.id])return;var r=RS[f.ref.id];f.ref={id:f.ref.id,n:f.ref.n,ys:1,g:r.g,y:r.y,avg:r.g?Math.round(r.y/r.g*100)/100:null,last:r.last}});
     var teams={},n=0;
     var lgSet=new Set();fx.forEach(function(f){if(!f.cut||f.cut===L.ut){lgSet.add(f.h.id);lgSet.add(f.a.id)}});
     var tidOf=function(id){return EURO?'':lgSet.has(id)?tid:''};
@@ -999,8 +1010,8 @@ function analyzeData(D,fx){
   proj.h.cor=Math.sqrt(hP.cor*aP.cora)*HA.cor[0];proj.a.cor=Math.sqrt(aP.cor*hP.cora)*HA.cor[1];
   proj.h.cards=Math.sqrt(hP.cards*aP.cardsa)*HA.cards[0];proj.a.cards=Math.sqrt(aP.cards*hP.cardsa)*HA.cards[1];
   let refF=null,refLA=null;
-  if(fx.ref&&fx.ref.avg>0){
-    const ms=Object.values(D.teams).flatMap(t=>t.matches).filter(m=>m.st&&m.st.yc!=null&&m.os&&m.os.yc!=null);
+  if(fx.ref&&fx.ref.ys&&fx.ref.g>0&&fx.ref.avg!=null){
+    const ms=Object.values(D.teams).flatMap(t=>t.matches).filter(m=>!m.prev&&m.st&&m.st.yc!=null&&m.os&&m.os.yc!=null);
     refLA=ms.length>=12?ms.reduce((s,m)=>s+m.st.yc+m.os.yc,0)/ms.length:4.3;
     const g=fx.ref.g||10,w=.6*g/(g+15);
     refF=Math.max(.75,Math.min(1.3,1+w*(fx.ref.avg/refLA-1)));
@@ -1709,7 +1720,7 @@ function fxRow(D,f,SC,lg){
         ${D.single&&f.comp?`<small>${esc(f.comp)}</small>`:''}
         ${(isCupFx(D,f)||f.ko)&&!(D.nt&&nlInfo(f.grp))?`<small>${esc(fxCompLabel(D,f))}</small>`:D.nt&&f.grp?`<small>${esc(nlShort(f.grp))}${f.r?' · Fecha '+f.r:''}</small>`:D.round2&&f.r?`<small>${esc(D.roundWord||'Jornada')} ${f.r}${f.r===D.round?' (pendiente)':''}</small>`:''}
         ${lu?`<small>${lu.conf==='confirmed'?'Alineaciones confirmadas':'Alineaciones probables'}</small>`:''}
-        ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.avg?` <b class="refchip">${fmt2(f.ref.avg)}</b>`:''}</small>`:''}
+        ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.ys&&f.ref.avg!=null?` <b class="refchip" title="Amarillas por partido esta temporada (${f.ref.g} partidos)">${fmt2(f.ref.avg)}</b>`:''}</small>`:''}
         ${(f.arch||f.fin)?(()=>{const r=realFor(f);return`<small><span class="chip mid">${r?`Jugado ${r.gh}–${r.ga}`:'Comenzado'}: ${f.arch?'proyección previa':'proyección reconstruida'}</span></small>`})():(f.ts*1000<Date.now()?'<small>Ya comenzó</small>':'')}
         ${SC&&SC[f.id]&&SC[f.id].score>=12?`<small><span class="chip ${SC[f.id].level.c}">${SC[f.id].level.t} importar cuotas</span></small>`:''}
         ${loadOdds(f.id)?'<small>Cuotas importadas</small>':''}
@@ -1788,7 +1799,9 @@ function renderAnalysisInner(){
   if(natT&&R.src!=='mercado')notes.push('Partido de selecciones: la app no tiene un rating de fuerza para selecciones, así que compara a ambos equipos solo por sus últimos partidos, que se jugaron contra rivales de nivel muy distinto. Importa las cuotas de resultado (1X2) y de más/menos goles para anclar la fuerza al mercado; es lo más fiable en este tipo de partidos.');
   else if(R.src==='liga')notes.push(loadElo()?'Fuerza estimada por nivel de liga: no se encontró el Elo de alguno de los equipos (puedes asignarlo abajo). Incluye las cuotas de resultado y goles para anclarla al mercado.':'Fuerza estimada por nivel de liga: menos precisa. Importa los ratings Elo desde clubelo.com, o incluye las cuotas de resultado y goles para anclarla al mercado.');
   nearNotes(D,fx).forEach(n=>notes.push(n));
-  if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(fx.ref.avg)} tarjetas por partido${fx.ref.career?' en toda su carrera':''}${fx.ref.g?` (${fx.ref.g} partidos dirigidos)`:''}; en estos datos se ven ${fmt2(R.refLA)} amarillas por partido. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': es un árbitro que saca más de lo normal':R.refF<.97?': es un árbitro que saca menos de lo normal':''}. El ajuste es parcial porque los equipos también influyen.`);
+  if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(fx.ref.avg)} amarillas por partido esta temporada (${fx.ref.g} ${fx.ref.g===1?'partido':'partidos'}${fx.ref.last&&fx.ref.last.length?`; últimos: ${fx.ref.last.join(', ')}`:''}); los equipos de estos datos promedian ${fmt2(R.refLA)} amarillas por partido esta temporada. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': saca más amarillas de lo normal':R.refF<.97?': saca menos amarillas de lo normal':''}. El ajuste es parcial (más peso cuantos más partidos haya dirigido), porque los equipos también influyen.`);
+  else if(fx.ref&&fx.ref.ys&&!fx.ref.g)notes.push(`Árbitro: ${fx.ref.n}, sin partidos dirigidos esta temporada en StatsHub: las tarjetas no se ajustan por árbitro.`);
+  else if(fx.ref&&!fx.ref.ys)notes.push(`Árbitro: ${fx.ref.n}. Vuelve a extraer para calcular sus amarillas de esta temporada.`);
   if(R.fem)notes.push(R.src==='mercado'?'Partido femenino: los ratings Elo y los niveles de liga son de equipos masculinos, así que no se usan; la fuerza de los equipos sale de las cuotas que importaste.':'Partido femenino: los ratings Elo y los niveles de liga son de equipos masculinos, así que no se usan. La fuerza sale solo de los últimos partidos de cada equipo, que pueden ser contra rivales de nivel muy distinto. Importa las cuotas 1X2 y de goles para anclarla al mercado antes de confiar en estas probabilidades.');
   if(D.nt){
     if(R.sqH&&R.sqA)notes.push(`Fuerza por plantel: promedio del Elo de club de los ${R.sqH.xi||R.sqA.xi?'titulares de la alineación':'11 jugadores con más minutos'}. ${fx.h.name} ${Math.round(R.sqH.elo)} (${R.sqH.ce} de ${R.sqH.n} jugadores con Elo de ClubElo), ${fx.a.name} ${Math.round(R.sqA.elo)} (${R.sqA.ce} de ${R.sqA.n}).${R.sqH.ce<R.sqH.n||R.sqA.ce<R.sqA.n?` Los clubes sin Elo se estiman por el nivel de su liga${loadElo()?'':' (importa los ratings desde clubelo.com para afinarlo)'}.`:''} En cancha neutral daría ${pct(R.nSplit.We)} de "ganar o empatar a medias" para ${fx.h.name}. Se combina 65% con este rating y 35% con los goles esperados de sus últimos partidos.${R.src==='mercado'?' Como importaste cuotas, los goles quedan anclados al mercado.':''}`);
@@ -1818,7 +1831,7 @@ function renderAnalysisInner(){
   const maxN=D.N||8;
   panel.innerHTML=`
   <div class="match">
-    <div class="when">${esc(fmtDay(fx.ts*1000))}, ${fmtTime(fx.ts*1000)} (hora de Chile). ${esc(D.single&&!fx.comp?roundName(D):fxCompLabel(D,fx))}${fx.ref?` · Árbitro: ${esc(fx.ref.n)}${fx.ref.avg?` <span class="refchip" title="Tarjetas por partido">${fmt2(fx.ref.avg)}</span>`:''}`:''}</div>
+    <div class="when">${esc(fmtDay(fx.ts*1000))}, ${fmtTime(fx.ts*1000)} (hora de Chile). ${esc(D.single&&!fx.comp?roundName(D):fxCompLabel(D,fx))}${fx.ref?` · Árbitro: ${esc(fx.ref.n)}${fx.ref.ys&&fx.ref.avg!=null?` <span class="refchip" title="Amarillas por partido esta temporada">${fmt2(fx.ref.avg)}</span> <small>amarillas por partido esta temporada (${fx.ref.g})</small>`:''}`:''}</div>
     <div class="vs">
       <div class="side-team"><img src="${logo(fx.h.id)}" alt=""><div><b>${esc(fx.h.name)}</b><small>Local${R.hForm?', '+esc(R.hForm):''}</small></div></div>
       <div class="xgline">${f1(R.lamH)} – ${f1(R.lamA)}<small>goles esperados</small>${R.real?`<span class="realscore">${R.real.gh} – ${R.real.ga}</span><small>goles reales</small>`:''}</div>

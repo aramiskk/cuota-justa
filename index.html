@@ -128,7 +128,8 @@ details summary{cursor:pointer;color:var(--turf);font-weight:600}
 .calc input{width:6rem;padding:.35rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .calc .verdict{font-family:var(--fd);font-size:1.2rem;font-weight:700}
 .calc .verdict.pos{color:var(--turf)} .calc .verdict.neg{color:var(--warn)}
-dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);max-width:520px;width:calc(100% - 2rem);padding:1.3rem}
+#pPrev table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}#pPrev td,#pPrev th{padding:.25rem .35rem;border-bottom:1px solid var(--line);text-align:left}#pPrev .wrap{max-height:40vh;overflow:auto;margin:.5rem 0}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);max-width:620px;width:calc(100% - 2rem);padding:1.3rem}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h2{font-family:var(--fd);margin:0 0 .4rem;font-size:1.6rem}
 dialog input{width:100%;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin:.4rem 0 .8rem}
@@ -340,8 +341,11 @@ body.acc .navstick{margin-bottom:0;padding-bottom:0}
 <dialog id="oddsDialog">
   <h2>Importar cuotas del partido</h2>
   <p id="oddsFor"></p>
-  <p>Pega el bloque de cuotas que te entregué en el chat (Ctrl+V), o carga el archivo.</p>
+  <p>En bet365 o Betano, selecciona con el mouse un mercado de jugadores (remates, remates al arco o atajadas) con sus nombres y cuotas, cópialo (Ctrl+C) y pégalo aquí. También acepta el bloque de cuotas que te entregué en el chat.</p>
+  <div class="controls"><label>Casa<select id="pCasa"><option value="betano">Betano</option><option value="bet365">bet365</option></select></label>
+    <label>Mercado<select id="pMk"><option value="auto">Detectar</option><option value="sh">Remates</option><option value="on">Remates al arco</option><option value="sv">Atajadas</option></select></label></div>
   <textarea id="oddsText" placeholder="Pega las cuotas aquí"></textarea>
+  <div id="pPrev"></div>
   <p><label>O carga un archivo: <input type="file" id="oddsFile" accept=".json,application/json"></label></p>
   <div id="oddsMsg"></div>
   <div class="row"><button class="btn" id="oddsCancel">Cancelar</button><button class="btn primary" id="oddsSave">Importar</button></div>
@@ -1321,6 +1325,43 @@ function manualLegs(R){
   return out;
 }
 
+/* Cuotas pegadas desde la página de la casa (texto copiado con el mouse).
+   Acepta las dos formas en que suele salir el texto:
+   - por fila: Jugador, luego "1+"/"Más de 0,5" y su cuota (o solo cuotas, en el orden de los encabezados)
+   - por columna: encabezado "1+", luego una cuota por cada jugador listado antes, y así con "2+", "3+"... */
+function pasteMarket(t){t=normName(t);if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
+function parsePasted(R,txt,mkSel){
+  const find=playerFinder(R),lines=String(txt).split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const isOdd=x=>/^\d{1,3}[.,]\d{1,3}$/.test(x)&&+x.replace(',','.')>1&&+x.replace(',','.')<1000;
+  const lab=x=>{let m=x.match(/^(\d{1,2})\s*\+$/)||x.match(/^(\d{1,2})\s*(o|or)\s*m[aá]s$/i);if(m)return+m[1];
+    m=x.match(/^(m[aá]s de|over|mais de|\+)\s*(\d{1,2})[.,]5$/i);if(m)return+m[2]+1;if(/^(menos de|under|menos)\s*\d/i.test(x))return-1;return null};
+  const nameOf=x=>{if(isOdd(x)||lab(x)!=null||x.length<3||/\d{2}/.test(x)||!/[a-záéíóúñü]/i.test(x))return null;const f=find(x);return f?{f,raw:x}:{f:null,raw:x}};
+  let mk=mkSel!=='auto'?mkSel:null;if(!mk){const head=lines.slice(0,8).join(' ');mk=pasteMarket(head)||pasteMarket(lines.join(' '))}
+  const T=lines.map(x=>{if(isOdd(x))return{t:'o',v:+x.replace(',','.')};const l=lab(x);if(l!=null)return{t:'l',v:l};const n=nameOf(x);return n&&n.f?{t:'n',f:n.f,raw:x}:{t:'x',raw:x}});
+  const STOP=/^(jugador|jugadores|remates?|tiros?|disparos?|atajadas?|paradas?|mercado|cuotas?|local|visitante|mostrar m[aá]s|ver m[aá]s|m[aá]s|menos|todos?|equipo)\b/i;
+  const nameLike=x=>x.t==='x'&&!STOP.test(x.raw)&&/^[A-ZÁÉÍÓÚÑÜ][\wáéíóúñüç'.-]+( [\wÁÉÍÓÚÑáéíóúñüç'.-]+){0,3}$/.test(x.raw);
+  const out=new Map(),miss=new Set(),put=(f,k,o)=>{if(!(k>=1)||!(o>1))return;out.set(f.p.id+'|'+k,{f,k,odd:o})};
+  // ¿forma por columna? varios jugadores seguidos sin cuotas entre ellos y luego encabezado + N cuotas
+  let i=0,headers=[];
+  while(i<T.length){
+    if(T[i].t==='l'&&!T.slice(0,i).some(x=>x.t==='n')){headers.push(T[i].v);i++;continue}
+    if(T[i].t==='n'){
+      let j=i;const names=[];while(j<T.length&&(T[j].t==='n'||T[j].t==='x')){if(T[j].t==='n')names.push(T[j].f);else if(nameLike(T[j])){names.push(null);miss.add(T[j].raw)}j++}
+      if(names.length>=2&&j<T.length&&T[j].t==='l'){ // los desconocidos quedan como hueco para no desalinear // columnas
+        while(j<T.length&&T[j].t==='l'){const k=T[j].v;j++;let c=0;while(j<T.length&&T[j].t==='o'&&c<names.length){if(names[c])put(names[c],k,T[j].v);c++;j++}}
+        i=j;continue}
+      // por fila: el primer jugador del grupo
+      const f=T[i].f;i++;let cur=null,c=0;
+      while(i<T.length&&T[i].t!=='n'&&!nameLike(T[i])){const x=T[i];
+        if(x.t==='l')cur=x.v;
+        else if(x.t==='o'){if(cur!=null){if(cur>0)put(f,cur,x.v);cur=null}else if(headers[c]!=null){put(f,headers[c],x.v)}c++}
+        i++}
+      continue}
+    if(nameLike(T[i])&&T[i+1]&&(T[i+1].t==='o'||T[i+1].t==='l')){miss.add(T[i].raw);i++;while(i<T.length&&(T[i].t==='o'||T[i].t==='l'))i++;continue}
+    i++}
+  const rows=[...out.values()].filter(r=>mk?((mk==='sv')===!!r.f.p.isGK):true).map(r=>{const pr=mk?(r.f.p.probSlot?r.f.p.probSlot(mk,r.k):r.f.p.prob(mk,r.k)):null;return{...r,pr}});
+  return{mk,rows:rows.sort((a,b)=>a.f.p.name.localeCompare(b.f.p.name)||a.k-b.k),miss:[...miss]};
+}
 function oddsLegs(R,O){
   const find=playerFinder(R),legs=[],miss=new Set();
   Object.entries((O&&O.casas)||{}).forEach(([book,mks])=>Object.entries(mks||{}).forEach(([mkey,players])=>{
@@ -2681,11 +2722,27 @@ const odlg=document.getElementById('oddsDialog'),omsg=document.getElementById('o
 function openOdds(){
   const fx=S.result.fx;
   document.getElementById('oddsFor').textContent=`${fx.h.name} vs ${fx.a.name}`;
-  document.getElementById('oddsText').value='';document.getElementById('oddsFile').value='';omsg.innerHTML='';odlg.showModal();
+  document.getElementById('oddsText').value='';document.getElementById('oddsFile').value='';omsg.innerHTML='';document.getElementById('pPrev').innerHTML='';
+  try{const c=store.get('cj:pcasa');if(c)document.getElementById('pCasa').value=c}catch(e){}odlg.showModal();
 }
+function pastePreview(){
+  const t=document.getElementById('oddsText').value,box=document.getElementById('pPrev');omsg.innerHTML='';
+  if(!t.trim()||/^\s*\{/.test(t)){box.innerHTML='';return null}
+  const P=parsePasted(S.result,t,document.getElementById('pMk').value),ML={sh:'remates',on:'remates al arco',sv:'atajadas'};
+  if(!P.mk){box.innerHTML='<div class="msg note">No reconocí el mercado en el texto: elígelo en "Mercado".</div>';return null}
+  if(!P.rows.length){box.innerHTML=`<div class="msg note">No encontré jugadores de este partido con cuotas en el texto pegado.${P.miss.length?' Nombres sin coincidencia: '+esc(P.miss.slice(0,8).join(', '))+'.':''} Prueba copiando la tabla completa, con los nombres y los encabezados (1+, 2+…).</div>`;return null}
+  box.innerHTML=`<p class="foot">Encontré <b>${P.rows.length}</b> cuotas de <b>${ML[P.mk]}</b>. Revisa que coincidan con la página antes de importar:</p><div class="wrap"><table><tr><th>Jugador</th><th>Línea</th><th>Cuota</th><th>Modelo</th><th>Valor</th></tr>${P.rows.map(r=>{const ev=r.pr*r.odd;return`<tr><td>${esc(r.f.p.name)}</td><td>${r.k}+</td><td>${r.odd.toFixed(2)}</td><td>${pct(r.pr)}</td><td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td></tr>`}).join('')}</table></div>${P.miss.length?`<p class="foot">Sin coincidencia en este partido (se ignoran): ${esc(P.miss.slice(0,10).join(', '))}.</p>`:''}`;
+  return P;
+}
+['input','change'].forEach(ev=>{document.getElementById('oddsText').addEventListener(ev,pastePreview);document.getElementById('pMk').addEventListener(ev,pastePreview)});
 document.getElementById('oddsCancel').addEventListener('click',()=>odlg.close());
 document.getElementById('oddsFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f)document.getElementById('oddsText').value=await f.text()});
 document.getElementById('oddsSave').addEventListener('click',()=>{
+  const raw=document.getElementById('oddsText').value;
+  if(raw.trim()&&!/^\s*\{/.test(raw)){const P=pastePreview();if(!P)return;
+    const book=document.getElementById('pCasa').value,R=S.result,M=loadMan(R.fx.id)||{};store.set('cj:pcasa',book);
+    M[book]=M[book]||{};M[book][P.mk]=M[book][P.mk]||{};P.rows.forEach(r=>{const pid=String(r.f.p.id);(M[book][P.mk][pid]=M[book][P.mk][pid]||{})[r.k]=r.odd});
+    saveMan(R.fx.id,M);odlg.close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis();const v=document.getElementById('value');if(v)v.scrollIntoView({block:'start'});return}
   try{
     const O=parseOdds(document.getElementById('oddsText').value),R=S.result;
     const test=oddsLegs(R,O);

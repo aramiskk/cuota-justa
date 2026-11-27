@@ -128,6 +128,7 @@ details summary{cursor:pointer;color:var(--turf);font-weight:600}
 .calc input{width:6rem;padding:.35rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .calc .verdict{font-family:var(--fd);font-size:1.2rem;font-weight:700}
 .calc .verdict.pos{color:var(--turf)} .calc .verdict.neg{color:var(--warn)}
+.cjcopy{margin:.4rem 0 .7rem;font-size:.9rem}.cjcopy summary{cursor:pointer;font-weight:600}.cjcopy .steps{margin:.4rem 0 0;padding-left:1.2rem}
 #pPrev table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}#pPrev td,#pPrev th{padding:.25rem .35rem;border-bottom:1px solid var(--line);text-align:left}#pPrev .wrap{max-height:40vh;overflow:auto;margin:.5rem 0}
 dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);max-width:620px;width:calc(100% - 2rem);padding:1.3rem}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -344,6 +345,11 @@ body.acc .navstick{margin-bottom:0;padding-bottom:0}
   <p>En bet365 o Betano, selecciona con el mouse un mercado de jugadores (remates, remates al arco o atajadas) con sus nombres y cuotas, cópialo (Ctrl+C) y pégalo aquí. También acepta el bloque de cuotas que te entregué en el chat.</p>
   <div class="controls"><label>Casa<select id="pCasa"><option value="betano">Betano</option><option value="bet365">bet365</option></select></label>
     <label>Mercado<select id="pMk"><option value="auto">Detectar</option><option value="sh">Remates</option><option value="on">Remates al arco</option><option value="sv">Atajadas</option></select></label></div>
+  <details class="cjcopy"><summary>¿La casa no deja seleccionar el texto (Betano)? Usa el marcador "CJ copiar cuotas"</summary>
+    <ol class="steps"><li>Instálalo una vez: arrastra este botón a la barra de marcadores: <a class="bm" id="cjcLink" href="#">CJ copiar cuotas</a>, o <button class="btn" type="button" id="cjcCopy">copia su código</button> y pégalo como URL de un marcador nuevo (en Android, escribe su nombre en la barra de direcciones y elígelo de la lista, como con el extractor).</li>
+    <li>En la página del partido en la casa, despliega el mercado de jugadores y pulsa el marcador.</li>
+    <li>Toca el <b>título</b> del mercado (por ejemplo "Remates del jugador"): se marca en amarillo y se copia con todas sus cuotas. Mientras el marcador está activo, tocar la página no agrega apuestas al cupón.</li>
+    <li>Vuelve aquí y pega.</li></ol></details>
   <textarea id="oddsText" placeholder="Pega las cuotas aquí"></textarea>
   <div id="pPrev"></div>
   <p><label>O carga un archivo: <input type="file" id="oddsFile" accept=".json,application/json"></label></p>
@@ -351,6 +357,24 @@ body.acc .navstick{margin-bottom:0;padding-bottom:0}
   <div class="row"><button class="btn" id="oddsCancel">Cancelar</button><button class="btn primary" id="oddsSave">Importar</button></div>
 </dialog>
 
+<script type="text/plain" id="csrc">(function(){if(window.__cjc)return;window.__cjc=1;
+var st=document.createElement('style');st.textContent='.__cjh{outline:3px solid #F2B53A!important;outline-offset:2px;background:rgba(242,181,58,.12)!important}';document.head.appendChild(st);
+var tip=document.createElement('div');tip.textContent='Cuota justa: toca el TÍTULO del mercado que quieres copiar (Esc o toca este aviso para cancelar)';tip.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:90vw;background:#111;color:#fff;padding:10px 14px;border-radius:8px;font:600 14px/1.35 sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4);text-align:center';document.body.appendChild(tip);
+var cur=null,T=['click','pointerdown','pointerup','mousedown','mouseup','touchend'];
+function odds(t){return(t.match(/(^|[^\d.,])\d{1,3}[.,]\d{2}(?![\d.,])/g)||[]).length}
+function pick(el){var e=el;while(e&&e!==document.body&&e!==document.documentElement){var t=txt(e);if(odds(t)>=2&&/[A-Za-zÁÉÍÓÚáéíóúñ]{3}/.test(t))return e;e=e.parentElement}return null}
+function txt(e){var w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),n,o=[];while(n=w.nextNode()){var v=n.nodeValue.replace(/\s+/g,' ').trim();if(v&&n.parentElement&&n.parentElement.getClientRects().length)o.push(v)}return o.join('\n')}
+function mark(e){if(cur)cur.classList.remove('__cjh');cur=e;if(e)e.classList.add('__cjh')}
+function over(ev){mark(pick(ev.target))}
+function end(){window.removeEventListener('mouseover',over,true);T.forEach(function(t){window.removeEventListener(t,block,true)});window.removeEventListener('touchstart',stop,true);window.removeEventListener('keydown',key,true);mark(null);tip.remove();st.remove();window.__cjc=0}
+function stop(ev){if(tip.contains(ev.target))return;ev.stopPropagation();ev.stopImmediatePropagation()}
+function block(ev){if(tip.contains(ev.target)){if(ev.type==='click')end();return}ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();if(ev.type!=='click')return;var e=pick(ev.target);if(!e){tip.textContent='Ahí no encontré cuotas: toca el título del mercado de jugadores';return}mark(e);copy(txt(e))}
+function copy(t){var n=odds(t),done=function(ok){tip.textContent=ok?'Copiado: '+n+' cuotas. Ahora pégalas en Cuota justa (Ctrl+V o mantener presionado y Pegar)':'No pude copiar. Intenta de nuevo';tip.style.background=ok?'#1f7a4d':'#9b2c2c';if(ok)setTimeout(end,2500)};
+ var fb=function(){var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();done(ok)};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done(true)},fb);else fb()}
+function key(ev){if(ev.key==='Escape')end()}
+window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addEventListener(t,block,true)});window.addEventListener('touchstart',stop,true);window.addEventListener('keydown',key,true)})();
+</script>
 <script type="text/plain" id="xsrc">async function cjExtract(test){
   var LG={bundesliga:{n:'Alemania',ln:'Bundesliga',ut:35,refs:[2673,2672],r:'Jornada',cups:[217],ut2:44},laliga:{n:'España',ln:'LaLiga',ut:8,refs:[2829,2817],r:'Jornada',cups:[329],ut2:54},premier:{n:'Inglaterra',ln:'Premier League',ut:17,refs:[42,17],r:'Jornada',cups:[19,21],ut2:18},ligue1:{n:'Francia',ln:'Ligue 1',ut:34,refs:[1644,1649],r:'Jornada',cups:[335],ut2:182},seriea:{n:'Italia',ln:'Serie A',ut:23,refs:[2687,2692,2697,2714],r:'Jornada',cups:[328],ut2:53},argentina:{n:'Argentina',ln:'Liga Profesional',ut:155,refs:[3211,3202],r:'Fecha',cups:[1024],playoffs:1,cat:'Argentina',ut2:703},brasileirao:{n:'Brasil',ln:'Brasileirão',ut:325,refs:[5981,1963],r:'Fecha',cups:[373],ut2:390},eredivisie:{n:'Países Bajos',ln:'Eredivisie',ut:37,r:'Jornada',cups:[330],ut2:131},superlig:{n:'Turquía',ln:'Süper Lig',ut:52,r:'Jornada',cups:[96],ut2:98},ligamx:{n:'México',ln:'Liga MX',ut:11621,r:'Jornada',cups:[],playoffs:1},ucl:{n:'Champions',ut:7,r:'Fecha',euro:1,bd:9},uel:{n:'Europa League',ut:679,r:'Fecha',euro:1,bd:9},uecl:{n:'Conference League',ut:17015,r:'Fecha',euro:1,bd:9},libertadores:{n:'Libertadores',ut:384,r:'Fecha',euro:1,bd:18},sudamericana:{n:'Sudamericana',ut:480,r:'Fecha',euro:1,bd:18},unl:{n:'Nations League',ut:10783,refs:[],r:'Fecha',euro:1,nt:1},afcon:{n:'Copa Africana de Naciones',ut:1848,uts:[1848,270],r:'Fecha',euro:1,nt:1,bd:12}};
   var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
@@ -1331,7 +1355,9 @@ function manualLegs(R){
    - por columna: encabezado "1+", luego una cuota por cada jugador listado antes, y así con "2+", "3+"... */
 function pasteMarket(t){t=normName(t);if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
 function parsePasted(R,txt,mkSel){
-  const find=playerFinder(R),lines=String(txt).split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const find=playerFinder(R),TOK=/(\d{1,2}\s*\+|(?:m[aá]s de|menos de|mais de|over|under)\s*\d{1,2}[.,]5|\d{1,3}[.,]\d{1,3})(?![\d])/i;
+  const lines=String(txt).split(/\r?\n|\t/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).flatMap(x=>{
+    if(!TOK.test(x)||TOK.exec(x)[0]===x)return[x];const out=[];let r=x;while(r){const m=TOK.exec(r);if(!m){out.push(r.trim());break}const pre=r.slice(0,m.index).trim();if(pre)out.push(pre);out.push(m[0].trim());r=r.slice(m.index+m[0].length).trim()}return out.filter(Boolean)});
   const isOdd=x=>/^\d{1,3}[.,]\d{1,3}$/.test(x)&&+x.replace(',','.')>1&&+x.replace(',','.')<1000;
   const lab=x=>{let m=x.match(/^(\d{1,2})\s*\+$/)||x.match(/^(\d{1,2})\s*(o|or)\s*m[aá]s$/i);if(m)return+m[1];
     m=x.match(/^(m[aá]s de|over|mais de|\+)\s*(\d{1,2})[.,]5$/i);if(m)return+m[2]+1;if(/^(menos de|under|menos)\s*\d/i.test(x))return-1;return null};
@@ -2719,6 +2745,9 @@ document.getElementById('btnHelp').addEventListener('click',()=>{showDetail(true
 
 
 const odlg=document.getElementById('oddsDialog'),omsg=document.getElementById('oddsMsg');
+const cjcHref=()=>'javascript:'+encodeURIComponent(document.getElementById('csrc').textContent.replace(/\n/g,''));
+(function(){const a=document.getElementById('cjcLink');a.href=cjcHref();a.addEventListener('click',e=>e.preventDefault());
+  const b=document.getElementById('cjcCopy');b.onclick=async()=>{try{await navigator.clipboard.writeText(cjcHref());b.textContent='Código copiado'}catch(e){b.textContent='No se pudo copiar'}}})();
 function openOdds(){
   const fx=S.result.fx;
   document.getElementById('oddsFor').textContent=`${fx.h.name} vs ${fx.a.name}`;

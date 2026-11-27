@@ -518,7 +518,7 @@ body.acc .navstick{margin-bottom:0;padding-bottom:0}
         return{ut:(x.unique_tournaments&&x.unique_tournaments.id)||x.events.uniqueTournamentId,comp:(x.unique_tournaments&&x.unique_tournaments.name)||'',y:(i.homeYellowCardsPeriod1||0)+(i.homeYellowCardsPeriod2||0)+(i.awayYellowCardsPeriod1||0)+(i.awayYellowCardsPeriod2||0)}});
     });
     fx.forEach(function(f){if(!f.ref||!f.ref.id||!RS[f.ref.id])return;var ut=f.cut||L.ut,ms=RS[f.ref.id].filter(function(m){return m.ut===ut}),y=ms.reduce(function(a,m){return a+m.y},0);
-      f.ref={id:f.ref.id,n:f.ref.n,ys:1,lg:1,comp:(ms[0]&&ms[0].comp)||'',g:ms.length,y:y,avg:ms.length?Math.round(y/ms.length*100)/100:null,last:ms.slice(0,10).map(function(m){return m.y})}});
+      f.ref={id:f.ref.id,n:f.ref.n,ys:1,lg:1,comp:(ms[0]&&ms[0].comp)||'',g:ms.length,y:y,avg:ms.length?Math.round(y/ms.length*100)/100:null,last:ms.slice(0,10).map(function(m){return m.y}),yl:ms.map(function(m){return m.y})}});
     var teams={},n=0;
     var lgSet=new Set();fx.forEach(function(f){if(!f.cut||f.cut===L.ut){lgSet.add(f.h.id);lgSet.add(f.a.id)}});
     var tidOf=function(id){return EURO?'':lgSet.has(id)?tid:''};
@@ -827,6 +827,19 @@ function sim(a,b){
 }
 function proxyXG(sh,sot){if(sh==null)return null;sot=sot||0;return .30*sot+.035*Math.max(0,sh-sot)}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+/* Amarillas del árbitro: promedio robusto (Huber). Un partido muy fuera de lo normal (p. ej. 11 cuando
+   suele sacar 2-4) pesa menos en vez de inflar el promedio. Escala: la variación típica de amarillas
+   por partido en la liga (~raíz de 1,3 × promedio). */
+function refLgAvg(D){if(!D)return 4.3;if(D._rla!=null)return D._rla;const ms=Object.values(D.teams||{}).flatMap(t=>t.matches||[]).filter(m=>!m.prev&&m.st&&m.st.yc!=null&&m.os&&m.os.yc!=null);
+  return D._rla=ms.length>=12?ms.reduce((s,m)=>s+m.st.yc+m.os.yc,0)/ms.length:4.3}
+function refStats(ref,la){
+  if(!ref||ref.avg==null||!ref.g)return null;la=la||4.3;
+  const ys=ref.yl&&ref.yl.length===ref.g?ref.yl:ref.last&&ref.last.length===ref.g?ref.last:null;
+  if(!ys||ys.length<3)return{avg:ref.avg,raw:ref.avg,out:[]};
+  const sc=Math.sqrt(la*1.3),k=1.5*sc,srt=ys.slice().sort((a,b)=>a-b);let c=srt.length%2?srt[(srt.length-1)/2]:(srt[srt.length/2-1]+srt[srt.length/2])/2;
+  for(let it=0;it<30;it++){let sw=0,sx=0;ys.forEach(y=>{const w=Math.abs(y-c)<=k?1:k/Math.abs(y-c);sw+=w;sx+=w*y});c=sx/sw}
+  const out=ys.filter(y=>Math.abs(y-c)>k);
+  return{avg:Math.round(c*100)/100,raw:ref.avg,out}}
 function avgOf(games,k){const v=games.map(g=>g[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 
 function teamGames(D,tid,before){
@@ -1132,10 +1145,9 @@ function analyzeData(D,fx){
   proj.h.cards=Math.sqrt(hP.cards*aP.cardsa)*HA.cards[0];proj.a.cards=Math.sqrt(aP.cards*hP.cardsa)*HA.cards[1];
   let refF=null,refLA=null;
   if(fx.ref&&fx.ref.ys&&fx.ref.lg&&fx.ref.g>0&&fx.ref.avg!=null){
-    const ms=Object.values(D.teams).flatMap(t=>t.matches).filter(m=>!m.prev&&m.st&&m.st.yc!=null&&m.os&&m.os.yc!=null);
-    refLA=ms.length>=12?ms.reduce((s,m)=>s+m.st.yc+m.os.yc,0)/ms.length:4.3;
+    refLA=refLgAvg(D);const rs=refStats(fx.ref,refLA);
     const g=fx.ref.g||10,w=.6*g/(g+15);
-    refF=Math.max(.75,Math.min(1.3,1+w*(fx.ref.avg/refLA-1)));
+    refF=Math.max(.75,Math.min(1.3,1+w*(rs.avg/refLA-1)));
     proj.h.cards*=refF;proj.a.cards*=refF;
   }
   let aggD=null;
@@ -1153,7 +1165,7 @@ function analyzeData(D,fx){
   proj.h.saves=Math.max(.3,proj.a.sot-lamA*.95);proj.a.saves=Math.max(.3,proj.h.sot-lamH*.95);
   const clH=D.nt&&D.teams[fx.h.id]?D.teams[fx.h.id].players:null,clA=D.nt&&D.teams[fx.a.id]?D.teams[fx.a.id].players:null;
   const hPl=playerModel(hG,proj.h,avgOf(hG,'poss'),luH&&luH.xi,luH&&luH.conf,luH&&luH.nm,clH),aPl=playerModel(aG,proj.a,avgOf(aG,'poss'),luA&&luA.xi,luA&&luA.conf,luA&&luA.nm,clA);
-  return{fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,pH,pD,pA,btts,o15,o25,o35,
+  return{fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,refS:refF?refStats(fx.ref,refLA):null,pH,pD,pA,btts,o15,o25,o35,
     csH:m.reduce((s,r)=>s+r[0],0),csA:m[0].reduce((s,x)=>s+x,0),scores:scores.slice(0,6),proj,hPl,aPl};
 }
 
@@ -1659,18 +1671,20 @@ function stakeInfo(D,fx){
 }
 function stakeNotes(D,fx){
   const I=stakeInfo(D,fx);if(!I)return[];
-  if(I.early)return[`Tabla: fecha ${I.st.round} de ${I.st.R}. Todavía es pronto para que la posición en la tabla influya en el partido: en la Premier, la tabla a la fecha 10 acierta el 77% de las posiciones finales y a la 20 el 87%, y los efectos de "jugarse algo" o "no jugarse nada" aparecen en las últimas fechas.`];
-  if(!I.show)return[];
-  const lines=I.out.map(o=>{
+  if(I.early)return[];
+  if(0)return[`Tabla: fecha ${I.st.round} de ${I.st.R}. Todavía es pronto para que la posición en la tabla influya en el partido: en la Premier, la tabla a la fecha 10 acierta el 77% de las posiciones finales y a la 20 el 87%, y los efectos de "jugarse algo" o "no jugarse nada" aparecen en las últimas fechas.`];
+  // solo equipos para los que el resultado de hoy mueve de verdad una zona (≥10 puntos entre ganar y perder) o que ya no se juegan nada
+  const rel=I.out.filter(o=>o.dead||o.items.some(x=>x.sw>=.1));if(!rel.length)return[];
+  rel.forEach(o=>o.items=o.items.filter(x=>x.sw>=.1));
+  const lines=rel.map(o=>{
     if(o.dead)return`${o.name} (${o.pos}º, ${o.pts} pts) ya no se juega nada en la tabla: en la Premier, los equipos en esa situación sumaron 13% menos puntos y tuvieron partidos con más goles a favor y en contra.`;
-    if(!o.items.length)return`${o.name} (${o.pos}º, ${o.pts} pts): este resultado casi no cambia su posición final.`;
-    return`${o.name} (${o.pos}º, ${o.pts} pts): `+o.items.map(x=>`${x.lab}: ${pct(x.b)} hoy; si gana ${pct(x.W)}, si empata ${pct(x.D)}, si pierde ${pct(x.L)}`).join('. ')+'.'});
+    return`${o.name} (${o.pos}º, ${o.pts} pts): `+o.items.map(x=>`Probabilidad de ${x.k==='tit'?'ser campeón':x.k==='rel'?'descender':x.k==='po'?'jugar el repechaje de descenso':'clasificar a '+x.lab}: ${pct(x.b)} hoy; si gana queda en ${pct(x.W)}, si empata ${pct(x.D)}, si pierde ${pct(x.L)}`).join('. ')+'.'});
   return[`Tabla, fecha ${I.st.round} de ${I.st.R}: ${lines.join(' ')} Probabilidades de terminar en cada zona, simulando 5.000 veces lo que queda de la temporada (zonas aproximadas).`];
 }
 function stakeChip(D,fx){
   if(!D||!ZONES[D.league]||!D.table)return'';
   const n=D.table.length,R=2*(n-1),avg=D.table.reduce((s,z)=>s+z.mp,0)/n;if(avg/R<STK_START)return'';
-  const I=stakeInfo(D,fx);if(!I||!I.show)return'';
+  const I=stakeInfo(D,fx);if(!I||I.early)return'';
   const labs=[...new Set(I.out.flatMap(o=>o.items.filter(x=>x.sw>=.1).map(x=>x.k==='rel'||x.k==='po'?'descenso':x.k==='tit'?'título':'copas internacionales')))];
   return labs.length?`<small><span class="chip lo">En juego: ${labs.join(', ')}</span></small>`:I.out.every(o=>o.dead)?'<small><span class="chip mid">Ninguno se juega nada</span></small>':I.out.some(o=>o.dead)?'<small><span class="chip mid">Uno ya no se juega nada</span></small>':'';
 }
@@ -1913,7 +1927,7 @@ function fxRow(D,f,SC,lg){
         ${D.single&&f.comp?`<small>${esc(f.comp)}</small>`:''}
         ${(isCupFx(D,f)||f.ko)&&!(D.nt&&nlInfo(f.grp))?`<small>${esc(fxCompLabel(D,f))}</small>`:D.nt&&f.grp?`<small>${esc(nlShort(f.grp))}${f.r?' · Fecha '+f.r:''}</small>`:D.round2&&f.r?`<small>${esc(D.roundWord||'Jornada')} ${f.r}${f.r===D.round?' (pendiente)':''}</small>`:''}
         ${lu?`<small>${lu.conf==='confirmed'?'Alineaciones confirmadas':'Alineaciones probables'}</small>`:''}
-        ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.lg&&f.ref.avg!=null?` <b class="refchip" title="Amarillas por partido esta temporada en ${esc(f.ref.comp||'esta competición')} (${f.ref.g} partidos)">${fmt2(f.ref.avg)}</b>`:''}</small>`:''}
+        ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.lg&&f.ref.avg!=null?` <b class="refchip" title="Amarillas por partido esta temporada en ${esc(f.ref.comp||'esta competición')} (${f.ref.g} partidos), sin dejar que un partido atípico infle el promedio">${fmt2(refStats(f.ref,refLgAvg(D)).avg)}</b>`:''}</small>`:''}
         ${(f.arch||f.fin)?(()=>{const r=realFor(f);return`<small><span class="chip mid">${r?`Jugado ${r.gh}–${r.ga}`:'Comenzado'}: ${f.arch?'proyección previa':'proyección reconstruida'}</span></small>`})():(f.ts*1000<Date.now()?'<small>Ya comenzó</small>':'')}
         ${SC&&SC[f.id]&&SC[f.id].score>=12?`<small><span class="chip ${SC[f.id].level.c}">${SC[f.id].level.t} importar cuotas</span></small>`:''}
         ${loadOdds(f.id)?'<small>Cuotas importadas</small>':''}
@@ -1999,7 +2013,7 @@ function renderAnalysisInner(){
   nearNotes(D,fx).forEach(n=>notes.push(n));
   try{const H=hotPlayers(R);if(H.length)notes.push('Por encima de lo normal: '+H.slice(0,3).map(x=>`${x.label}, ${pct(x.p)} hoy frente a ${pct(x.pb)} con su ritmo normal (${x.why.join('; ')})`).join('. ')+'. Si la casa le paga como a su ritmo normal, puede haber valor.')}catch(e){}
   if(!fx.arch&&!fx.fin)try{stakeNotes(D,fx).forEach(n=>notes.push(n))}catch(e){}
-  if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(fx.ref.avg)} amarillas por partido esta temporada${fx.ref.lg?` en ${fx.ref.comp||'esta competición'}`:''} (${fx.ref.g} ${fx.ref.g===1?'partido':'partidos'}${fx.ref.last&&fx.ref.last.length?`; últimos: ${fx.ref.last.join(', ')}`:''}); los equipos de estos datos promedian ${fmt2(R.refLA)} amarillas por partido esta temporada. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': saca más amarillas de lo normal':R.refF<.97?': saca menos amarillas de lo normal':''}. El ajuste es parcial (más peso cuantos más partidos haya dirigido), porque los equipos también influyen.`);
+  if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(R.refS.avg)} amarillas por partido esta temporada${fx.ref.lg?` en ${fx.ref.comp||'esta competición'}`:''} (${fx.ref.g} ${fx.ref.g===1?'partido':'partidos'}${fx.ref.last&&fx.ref.last.length?`; últimos: ${fx.ref.last.join(', ')}`:''})${R.refS.out.length?`. El promedio simple sería ${fmt2(R.refS.raw)}, pero ${R.refS.out.length===1?'el partido de '+R.refS.out[0]+' amarillas está':'los partidos de '+R.refS.out.join(' y ')+' amarillas están'} muy fuera de su rango habitual, así que pesa${R.refS.out.length===1?'':'n'} menos`:''}; los equipos de estos datos promedian ${fmt2(R.refLA)} amarillas por partido esta temporada. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': saca más amarillas de lo normal':R.refF<.97?': saca menos amarillas de lo normal':''}. El ajuste es parcial (más peso cuantos más partidos haya dirigido), porque los equipos también influyen.`);
   else if(fx.ref&&fx.ref.ys&&!fx.ref.g)notes.push(`Árbitro: ${fx.ref.n}, sin partidos dirigidos esta temporada en esta competición: las tarjetas no se ajustan por árbitro.`);
   else if(fx.ref&&(!fx.ref.ys||!fx.ref.lg))notes.push(`Árbitro: ${fx.ref.n}. Vuelve a extraer para calcular sus amarillas de esta temporada.`);
   if(R.fem)notes.push(R.src==='mercado'?'Partido femenino: los ratings Elo y los niveles de liga son de equipos masculinos, así que no se usan; la fuerza de los equipos sale de las cuotas que importaste.':'Partido femenino: los ratings Elo y los niveles de liga son de equipos masculinos, así que no se usan. La fuerza sale solo de los últimos partidos de cada equipo, que pueden ser contra rivales de nivel muy distinto. Importa las cuotas 1X2 y de goles para anclarla al mercado antes de confiar en estas probabilidades.');
@@ -2009,7 +2023,7 @@ function renderAnalysisInner(){
     notes.push(`${isAfr(D)?'Ventaja de local de las eliminatorias de la Copa Africana (498 partidos desde 2019; el local se lleva el 60% de los puntos)':'Ventaja de local de la Nations League (fase de grupos 2022-25 con público y la edición en curso)'}: ${R.src==='mercado'?'los goles ya la traen incluida desde el mercado; ':`goles ×${R.HA.g[0]} local y ×${R.HA.g[1]} visita; `}córners ×${R.HA.cor[0]} y ×${R.HA.cor[1]}; tarjetas ×${R.HA.cards[0]} y ×${R.HA.cards[1]}. En clubes la app usa goles ×1.06 / ×0.95, córners ×1.04 / ×0.96 y no ajusta tarjetas.`);
   }
   if(R.src==='elo')notes.push(`Fuerza de los equipos según el Elo: ${fx.h.name} ${R.eH.elo}, ${fx.a.name} ${R.eA.elo} (probabilidad de ganar o empatar a medias del local: ${pct(R.eloS.We)}). Incluye las cuotas de resultado y goles para anclarla al mercado.`);
-  if(R.cf)notes.push(`Corrección por calibración aplicada (${R.cf.n} partidos con fuente "${({mercado:'mercado',elo:'Elo',liga:'nivel de liga',modelo:'modelo',selecciones:'plantel de selecciones'})[R.src]}"): remates ×${R.cf.fSh.toFixed(2)}${R.src!=='mercado'?`, goles ×${R.cf.fG.toFixed(2)}`:''}${R.cf.fShare?`, reparto hacia el que más remata ${R.cf.fShare>=0?'+':''}${(R.cf.fShare*100).toFixed(1)} pts`:''}.`);
+  // la corrección por calibración se aplica sin aviso (se revisa en Calibración)
   if(R.src==='mercado'){
     const d=(x,y)=>Math.abs(Math.log(x/y));
     if(d(R.lamH,R.lamB.h)>.35||d(R.lamA,R.lamB.a)>.35)notes.push(`El mercado y el modelo difieren bastante: el mercado espera ${f1(R.lamH)}–${f1(R.lamA)} goles y el modelo ${f1(R.lamB.h)}–${f1(R.lamB.a)}. Puede haber información que el modelo no tiene (lesiones, rotaciones, motivación).`);
@@ -2031,7 +2045,7 @@ function renderAnalysisInner(){
   const maxN=D.N||8;
   panel.innerHTML=`
   <div class="match">
-    <div class="when">${esc(fmtDay(fx.ts*1000))}, ${fmtTime(fx.ts*1000)} (hora de Chile). ${esc(D.single&&!fx.comp?roundName(D):fxCompLabel(D,fx))}${fx.ref?` · Árbitro: ${esc(fx.ref.n)}${fx.ref.lg&&fx.ref.avg!=null?` <span class="refchip">${fmt2(fx.ref.avg)}</span> <small>amarillas por partido en ${esc(fx.ref.comp||'esta competición')} esta temporada (${fx.ref.g})</small>`:''}`:''}</div>
+    <div class="when">${esc(fmtDay(fx.ts*1000))}, ${fmtTime(fx.ts*1000)} (hora de Chile). ${esc(D.single&&!fx.comp?roundName(D):fxCompLabel(D,fx))}${fx.ref?` · Árbitro: ${esc(fx.ref.n)}${fx.ref.lg&&fx.ref.avg!=null?` <span class="refchip">${fmt2(refStats(fx.ref,refLgAvg(D)).avg)}</span> <small>amarillas por partido en ${esc(fx.ref.comp||'esta competición')} esta temporada (${fx.ref.g})</small>`:''}`:''}</div>
     <div class="vs">
       <div class="side-team"><img src="${logo(fx.h.id)}" alt=""><div><b>${esc(fx.h.name)}</b><small>Local${R.hForm?', '+esc(R.hForm):''}</small></div></div>
       <div class="xgline">${f1(R.lamH)} – ${f1(R.lamA)}<small>goles esperados</small>${R.real?`<span class="realscore">${R.real.gh} – ${R.real.ga}</span><small>goles reales</small>`:''}</div>

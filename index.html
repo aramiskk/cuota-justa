@@ -1340,11 +1340,12 @@ function playerFinder(R){
   const all=[...R.hPl.map(p=>({p,side:'h'})),...R.aPl.map(p=>({p,side:'a'}))].map(x=>{const n=normName(x.p.name);return{...x,n,t:n.split(' ')}});
   return name=>{
     const n=normName(name),t=n.split(' '),last=t[t.length-1],first=t[0]||'';
-    const one=c=>c.length===1?c[0]:null;
-    return one(all.filter(x=>x.n===n))
-      ||one(all.filter(x=>x.t[x.t.length-1]===last&&x.t[0][0]===first[0]))
-      ||one(all.filter(x=>x.t[x.t.length-1]===last))
-      ||one(all.filter(x=>t.some(w=>w.length>=4&&x.t.includes(w))));
+    const one=(c,q)=>c.length===1?{...c[0],q}:null;
+    // calidad: 4 nombre exacto, 3 apellido + inicial, 2 solo apellido, 1 el nombre pegado contiene nuestro apellido (nunca solo un nombre de pila)
+    return one(all.filter(x=>x.n===n),4)
+      ||one(all.filter(x=>x.t[x.t.length-1]===last&&x.t[0][0]===first[0]),3)
+      ||one(all.filter(x=>x.t[x.t.length-1]===last),2)
+      ||one(all.filter(x=>{const sl=x.t[x.t.length-1];return sl.length>=4&&t.includes(sl)}),1);
   };
 }
 
@@ -1458,16 +1459,18 @@ function parsePastedAll(R,txt,mkSel){
 function parsePasted(R,txt,mkSel){
   const find=playerFinder(R),TOK=/(\d{1,2}\s*\+|(?:m[aá]s de|menos de|mais de|over|under)\s*\d{1,2}[.,]5|\d{1,3}[.,]\d{1,3})(?![\d])/i;
   const lines=String(txt).split(/\r?\n|\t/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).flatMap(x=>{
-    if(!TOK.test(x)||TOK.exec(x)[0]===x)return[x];const out=[];let r=x;while(r){const m=TOK.exec(r);if(!m){out.push(r.trim());break}const pre=r.slice(0,m.index).trim();if(pre)out.push(pre);out.push(m[0].trim());r=r.slice(m.index+m[0].length).trim()}return out.filter(Boolean)});
+    if(!TOK.test(x)||TOK.exec(x)[0]===x||x.split(' ').length>6||/[.!?]$/.test(x))return[x];const out=[];let r=x;while(r){const m=TOK.exec(r);if(!m){out.push(r.trim());break}const pre=r.slice(0,m.index).trim();if(pre)out.push(pre);out.push(m[0].trim());r=r.slice(m.index+m[0].length).trim()}return out.filter(Boolean)});
   const isOdd=x=>/^\d{1,3}[.,]\d{1,3}$/.test(x)&&+x.replace(',','.')>1&&+x.replace(',','.')<1000;
   const lab=x=>{let m=x.match(/^(\d{1,2})\s*\+$/)||x.match(/^(\d{1,2})\s*(o|or)\s*m[aá]s$/i);if(m)return+m[1];
     m=x.match(/^(m[aá]s de|over|mais de|\+)\s*(\d{1,2})[.,]5$/i);if(m)return+m[2]+1;if(/^(menos de|under|menos)\s*\d/i.test(x))return-1;return null};
   const nameOf=x=>{if(isOdd(x)||lab(x)!=null||x.length<3||x.split(' ').length>5||/\d{2}/.test(x)||!/[a-záéíóúñü]/i.test(x))return null;const f=find(x);return f?{f,raw:x}:{f:null,raw:x}};
   let mk=mkSel!=='auto'?mkSel:null;if(!mk){const head=lines.slice(0,8).join(' ');mk=pasteMarket(head)||pasteMarket(lines.join(' '))}
-  const T=lines.map(x=>{if(isOdd(x))return{t:'o',v:+x.replace(',','.')};const l=lab(x);if(l!=null)return{t:'l',v:l};const n=nameOf(x);return n&&n.f?{t:'n',f:n.f,raw:x}:{t:'x',raw:x}});
+  const T=lines.map(x=>{if(isOdd(x))return{t:'o',v:+x.replace(',','.')};const l=lab(x);if(l!=null)return{t:'l',v:l};const n=nameOf(x);if(n&&n.f)n.f.raw=x;return n&&n.f?{t:'n',f:n.f,raw:x}:{t:'x',raw:x}});
   const STOP=/^(jugador|jugadores|remates?|tiros?|disparos?|atajadas?|paradas?|mercado|cuotas?|local|visitante|mostrar m[aá]s|ver m[aá]s|m[aá]s|menos|todos?|equipo)\b/i;
   const nameLike=x=>x.t==='x'&&!STOP.test(x.raw)&&/^[A-ZÁÉÍÓÚÑÜ][\wáéíóúñüç'.-]+( [\wÁÉÍÓÚÑáéíóúñüç'.-]+){0,3}$/.test(x.raw);
-  const out=new Map(),miss=new Set(),put=(f,k,o)=>{if(!(k>=1)||!(o>1))return;out.set(f.p.id+'|'+k,{f,k,odd:o})};
+  const out=new Map(),miss=new Set(),claim=new Map(),put=(f,k,o)=>{const raw=f.raw;if(!(k>=1)||!(o>1))return;
+    const c=claim.get(f.p.id);if(c&&c.raw!==raw){if(c.q>f.q){miss.add(raw);return}if(c.q===f.q){c.amb=1;miss.add(raw);return}miss.add(c.raw);[...out.keys()].filter(x=>x.startsWith(f.p.id+'|')).forEach(x=>out.delete(x));}
+    if(!c||c.raw!==raw)claim.set(f.p.id,{raw,q:f.q});out.set(f.p.id+'|'+k,{f,k,odd:o})};
   // ¿forma por columna? varios jugadores seguidos sin cuotas entre ellos y luego encabezado + N cuotas
   let i=0,headers=[];
   while(i<T.length){
@@ -1486,6 +1489,7 @@ function parsePasted(R,txt,mkSel){
       continue}
     if(nameLike(T[i])&&T[i+1]&&(T[i+1].t==='o'||T[i+1].t==='l')){miss.add(T[i].raw);i++;while(i<T.length&&(T[i].t==='o'||T[i].t==='l'))i++;continue}
     i++}
+  claim.forEach((c,id)=>{if(c.amb)[...out.keys()].filter(x=>x.startsWith(id+'|')).forEach(x=>out.delete(x))});
   const rows=[...out.values()].filter(r=>mk?((mk==='sv')===!!r.f.p.isGK):true).map(r=>{const pr=mk?(r.f.p.probSlot?r.f.p.probSlot(mk,r.k):r.f.p.prob(mk,r.k)):null;return{...r,pr}});
   return{mk,rows:rows.map(r=>({...r,mk})).sort((a,b)=>a.f.p.name.localeCompare(b.f.p.name)||a.k-b.k),miss:[...miss]};
 }
@@ -2242,7 +2246,7 @@ function renderAnalysisInner(){
     ${(()=>{const s=scoutAll()[fx.id];return s?`<div class="scoutbox"><b>¿Vale la pena importar cuotas? <span class="chip ${s.level.c}">${s.level.t}</span></b>${s.reasons.length?reasonsHTML(s,5):'<p class="foot">Sin factores destacados.</p>'}</div>`:''})()}
     ${eloBox(R)}
     <div class="controls"><button class="btn" data-collapse="all">Contraer todo</button><button class="btn" data-collapse="none">Desplegar todo</button></div>
-    <div class="controls">${R.odds&&Object.keys(R.odds.casas||{}).length?`<span>Cuotas cargadas: <b>${esc(Object.keys(R.odds.casas).map(bookName).join(', '))}</b></span><button class="btn" id="btnOdds">Reemplazar cuotas</button><button class="btn" id="btnOddsDel">Quitar cuotas</button>`:`<button class="btn${R.odds&&R.odds.mercado?'':' primary'}" id="btnOdds">Importar cuotas de este partido</button>`}</div>
+    <div class="controls">${(R.nMan||(R.TL&&R.TL.length))&&!(R.odds&&Object.keys(R.odds.casas||{}).length)?`<span>Cuotas importadas: <b>${R.nMan} de jugadores, ${(R.TL||[]).length} del partido</b></span><button class="btn" id="btnOdds">Importar más cuotas</button><button class="btn" id="btnOddsDel">Borrar cuotas de este partido</button>`:R.odds&&Object.keys(R.odds.casas||{}).length?`<span>Cuotas cargadas: <b>${esc(Object.keys(R.odds.casas).map(bookName).join(', '))}</b></span><button class="btn" id="btnOdds">Reemplazar cuotas</button><button class="btn" id="btnOddsDel">Quitar cuotas</button>`:`<button class="btn${R.odds&&R.odds.mercado?'':' primary'}" id="btnOdds">Importar cuotas de este partido</button>`}</div>
     ${mktForm(R)}
   </div>
   ${blockNL(R)}
@@ -2719,7 +2723,7 @@ document.getElementById('panel').addEventListener('click',e=>{
   if(e.target.id==='mkSave'){mktSave();return}
   if(e.target.dataset&&e.target.dataset.koset==='reset'&&e.target.tagName==='BUTTON'){try{localStorage.removeItem('cj:ko:'+S.result.fx.id)}catch(x){}S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis();return}
   if(e.target.id==='mkDel'){mktDel();return}
-  if(e.target.id==='btnOddsDel'){try{localStorage.removeItem('cj:odds:'+S.result.fx.id)}catch(err){}S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis();return}
+  if(e.target.id==='btnOddsDel'){try{['cj:odds:','cj:modds:','cj:todds:'].forEach(k=>localStorage.removeItem(k+S.result.fx.id))}catch(err){}S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis();return}
   const fxb=e.target.closest('[data-fx]');if(fxb){selectFixture(+fxb.dataset.fx);return}
   const t=e.target.closest('[data-market]');
   if(t){S.market=t.dataset.market;renderAnalysis();document.getElementById('players').scrollIntoView({block:'start'});return}
@@ -2900,7 +2904,7 @@ document.getElementById('oddsSave').addEventListener('click',()=>{
   const raw=document.getElementById('oddsText').value;
   if(raw.trim()&&!/^\s*\{/.test(raw)){const P=pastePreview();if(!P)return;
     const book=document.getElementById('pCasa').value,R=S.result,M=loadMan(R.fx.id)||{};store.set('cj:pcasa',book);
-    M[book]=M[book]||{};P.rows.forEach(r=>{const pid=String(r.f.p.id),mm=M[book][r.mk]=M[book][r.mk]||{};(mm[pid]=mm[pid]||{})[r.k]=r.odd});
+    M[book]=M[book]||{};const fresh=new Set();P.rows.forEach(r=>{const pid=String(r.f.p.id),mm=M[book][r.mk]=M[book][r.mk]||{},key=r.mk+'|'+pid;if(!fresh.has(key)){mm[pid]={};fresh.add(key)}mm[pid][r.k]=r.odd});
     if(P.rows.length)saveMan(R.fx.id,M);
     if(P.team&&P.team.length){const TO=loadTO(R.fx.id)||{};TO[book]=TO[book]||{};P.team.forEach(t=>TO[book][t.key]=t.odd);store.set('cj:todds:'+R.fx.id,TO)}odlg.close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis();const v=document.getElementById('value');if(v)v.scrollIntoView({block:'start'});return}
   try{

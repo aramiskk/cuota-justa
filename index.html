@@ -1362,7 +1362,7 @@ const TEAM_HDR=/^(resultado|1x2|doble oportunidad|ambos (equipos )?marcan|goles|
 function parsePastedAll(R,txt,mkSel){
   if(mkSel!=='auto')return parsePasted(R,txt,mkSel);
   const lines=String(txt).split(/\r?\n/),segs=[];let cur={mk:null,t:[]};
-  const isHdr=x=>{const t=x.trim();if(!t||t.length>60||/\d[.,]\d/.test(t))return null;if(TEAM_HDR.test(t))return'team';if(/jugador|portero|arquero|player/i.test(t)||/^(remates|tiros|disparos|atajadas|paradas)( |$)/i.test(t)){const m=pasteMarket(t);return m||'team'}return null};
+  const isHdr=x=>{const t=x.trim();if(!t||t.length>60||/\d[.,]\d/.test(t))return null;if(TEAM_HDR.test(t))return'team';if(/jugador|portero|arquero|player/i.test(t)||/^(remates|tiros|disparos|atajadas|paradas)( |$)/i.test(t)){const m=pasteMarket(t);return m||null}return null};
   lines.forEach(x=>{const h=isHdr(x);if(h){if(cur.t.length)segs.push(cur);cur={mk:h,t:[x]}}else cur.t.push(x)});if(cur.t.length)segs.push(cur);
   const real=segs.filter(g=>g.mk&&g.mk!=='team');
   if(real.length<=1&&!segs.some(g=>g.mk==='team'))return parsePasted(R,txt,'auto');

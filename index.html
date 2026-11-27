@@ -1286,7 +1286,7 @@ function blockDream(R){
   const warn=dreamWarn(),list=warn?[]:dreamCombos(R,S.dream);
   return`<section class="block" id="dream"><h2>Combinadas soñadoras</h2>
   <p class="sub">Combinaciones de 2 o 3 jugadores titulares, en líneas exigentes, cuya cuota justa supera el mínimo elegido sin que la probabilidad sea irrisoria. El cálculo simula el partido 20.000 veces para captar que los jugadores de un mismo equipo suelen rematar más o menos a la vez.</p>
-  <div class="controls"><button class="btn primary" data-genreal="1">Generar combinadas con cuotas reales<span class="gencount">${R.nMan?` (${R.nMan} cuotas ingresadas)`:''}</span></button><span class="genhint"${R.nMan?' hidden':''}>Para usarlo, activa "Ingresar cuotas de la casa" en Proyecciones de jugadores y escribe las cuotas.</span></div>
+  <div class="controls"><button class="btn primary" data-genreal="1">Generar combinadas con cuotas reales<span class="gencount">${R.nMan?` (${R.nMan} cuotas importadas)`:''}</span></button><span class="genhint"${R.nMan?' hidden':''}>Para usarlo, activa "Ingresar cuotas de la casa" en Proyecciones de jugadores y escribe las cuotas.</span></div>
   ${dreamControls()}${warn}
   ${list.length?`<ul class="picks">${list.map(c=>comboItem(c)).join('')}</ul>`:(warn?'':'<p class="foot">Ninguna combinación cumple los filtros en este partido. Prueba con una cuota mínima menor o una probabilidad mínima más baja.</p>')}
   <p class="foot">${DREAM_NOTE}</p></section>`;
@@ -1298,15 +1298,19 @@ function renderRoundDreamInner(){
   const D=S.D,panel=document.getElementById('panel');if(!D)return;
   oddSeq=0;for(const k in oddReg)delete oddReg[k];
   const warn=dreamWarn();let all=[];
-  if(!warn)D.fixtures.filter(f=>!f.arch&&!f.fin).forEach(fx=>{const R=analyzeData(D,fx);dreamCombos(R,S.dream,10000,3).forEach(c=>all.push({c,fx}))});
-  all.sort((a,b)=>b.c.p-a.c.p);all=all.slice(0,15);
+  let nOdds=0;D.fixtures.filter(f=>!f.arch&&!f.fin).forEach(fx=>{const R=attachOdds(analyzeData(D,fx));if(!R.OL||!R.OL.legs.length)return;nOdds++;
+    const books=R.OL.books.filter(b=>R.OL.legs.some(l=>l.book===b)),book=books.includes(S.real.book)?S.real.book:books.includes('bet365')?'bet365':books[0];
+    realDreams(R,R.OL,book,S.real).slice(0,3).forEach(o=>all.push({o,fx,book}))});
+  all.sort((a,b)=>b.o.evc-a.o.evc);all=all.slice(0,15);
+  const f=x=>(x*100).toLocaleString('es-CL',{maximumFractionDigits:1})+'%';
   panel.innerHTML=`<section class="block" id="dream"><h2>Combinadas soñadoras de la ${esc(roundName(D).toLowerCase())}</h2>
-  <p class="sub">Las mejores combinaciones de todos los partidos de la ${esc(roundName(D).toLowerCase())}, como máximo 3 por partido, ordenadas de más a menos probable. Haz clic en el nombre del partido para ver su análisis completo.</p>
-  ${dreamControls()}${warn}
-  ${all.length?`<ul class="picks">${all.map(x=>comboItem(x.c,'')
-      .replace('<li><div>',`<li><div><button class="linkbtn" data-fx="${x.fx.id}">${esc(x.fx.h.name)} vs ${esc(x.fx.a.name)}</button><br>`)).join('')}</ul>`
-    :(warn?'':'<p class="foot">Ninguna combinación cumple los filtros en esta jornada.</p>')}
-  <p class="foot">${DREAM_NOTE}</p></section>`;
+  <p class="sub">Solo con cuotas reales importadas: las mejores combinaciones de cada partido con cuotas (como máximo 3 por partido), ordenadas por valor esperado conservador. Haz clic en el nombre del partido para ver su análisis completo.</p>
+  ${realControls(['bet365','betano'])}
+  ${!nOdds?'<p class="foot">Todavía no importas cuotas de ningún partido de esta fecha. Importa las cuotas de jugadores en el análisis de cada partido y vuelve aquí.</p>'
+    :all.length?`<ul class="picks">${all.map(({o,fx,book})=>`<li><div><button class="linkbtn" data-fx="${fx.id}">${esc(fx.h.name)} vs ${esc(fx.a.name)}</button> <small style="display:inline">${esc(bookName(book))}</small><br>${o.legs.map(l=>`${esc(legTxt(l))} <small style="display:inline">${l.odd.toFixed(2)}, modelo ${pct(l.pr)}</small>`).join('<br>')}
+      <small>Cuota estimada en Crear apuesta: <b>~${Math.round(o.est)}</b>. Probabilidad: modelo ${f(o.p)}, conservadora ${f(o.pC)}. Valor esperado conservador ${o.evc>=1?'+':''}${Math.round((o.evc-1)*100)}%.</small></div>${oddBtn(o.legs.map(legTxt).join(' + '),o.p,2)}</li>`).join('')}</ul>`
+    :'<p class="foot">Con las cuotas importadas, ninguna combinación cumple los filtros. Prueba con una cuota mínima menor o una probabilidad mínima más baja.</p>'}
+  <p class="foot">${nOdds} ${nOdds===1?'partido':'partidos'} con cuotas importadas. ${DREAM_NOTE}</p></section>`;
 }
 
 
@@ -1354,6 +1358,18 @@ function manualLegs(R){
    - por fila: Jugador, luego "1+"/"Más de 0,5" y su cuota (o solo cuotas, en el orden de los encabezados)
    - por columna: encabezado "1+", luego una cuota por cada jugador listado antes, y así con "2+", "3+"... */
 function pasteMarket(t){t=normName(t);if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
+const TEAM_HDR=/^(resultado|1x2|doble oportunidad|ambos (equipos )?marcan|goles|total de goles|m[aá]s\/menos|h[aá]ndicap|tarjetas|c[oó]rners|saques de esquina|marcador|descanso|primer tiempo|segundo tiempo|ganador|empate apuesta|resultado final|medio tiempo|apuestas? especiales|populares|minuto|tiros totales|remates totales|total de remates|total de tiros)/i;
+function parsePastedAll(R,txt,mkSel){
+  if(mkSel!=='auto')return parsePasted(R,txt,mkSel);
+  const lines=String(txt).split(/\r?\n/),segs=[];let cur={mk:null,t:[]};
+  const isHdr=x=>{const t=x.trim();if(!t||t.length>60||/\d[.,]\d/.test(t))return null;if(TEAM_HDR.test(t))return'team';if(/jugador|portero|arquero|player/i.test(t)||/^(remates|tiros|disparos|atajadas|paradas)( |$)/i.test(t)){const m=pasteMarket(t);return m||'team'}return null};
+  lines.forEach(x=>{const h=isHdr(x);if(h){if(cur.t.length)segs.push(cur);cur={mk:h,t:[x]}}else cur.t.push(x)});if(cur.t.length)segs.push(cur);
+  const real=segs.filter(g=>g.mk&&g.mk!=='team');
+  if(real.length<=1&&!segs.some(g=>g.mk==='team'))return parsePasted(R,txt,'auto');
+  const rows=[],miss=new Set(),mks=[];
+  real.forEach(g=>{const P=parsePasted(R,g.t.join('\n'),g.mk);P.rows.forEach(r=>rows.push({...r,mk:g.mk}));P.miss.forEach(m=>miss.add(m));if(P.rows.length&&!mks.includes(g.mk))mks.push(g.mk)});
+  return{mk:mks.length?mks.join(','):null,multi:true,rows,miss:[...miss],skipped:segs.filter(g=>g.mk==='team').map(g=>g.t[0].trim())};
+}
 function parsePasted(R,txt,mkSel){
   const find=playerFinder(R),TOK=/(\d{1,2}\s*\+|(?:m[aá]s de|menos de|mais de|over|under)\s*\d{1,2}[.,]5|\d{1,3}[.,]\d{1,3})(?![\d])/i;
   const lines=String(txt).split(/\r?\n|\t/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).flatMap(x=>{
@@ -1386,7 +1402,7 @@ function parsePasted(R,txt,mkSel){
     if(nameLike(T[i])&&T[i+1]&&(T[i+1].t==='o'||T[i+1].t==='l')){miss.add(T[i].raw);i++;while(i<T.length&&(T[i].t==='o'||T[i].t==='l'))i++;continue}
     i++}
   const rows=[...out.values()].filter(r=>mk?((mk==='sv')===!!r.f.p.isGK):true).map(r=>{const pr=mk?(r.f.p.probSlot?r.f.p.probSlot(mk,r.k):r.f.p.prob(mk,r.k)):null;return{...r,pr}});
-  return{mk,rows:rows.sort((a,b)=>a.f.p.name.localeCompare(b.f.p.name)||a.k-b.k),miss:[...miss]};
+  return{mk,rows:rows.map(r=>({...r,mk})).sort((a,b)=>a.f.p.name.localeCompare(b.f.p.name)||a.k-b.k),miss:[...miss]};
 }
 function oddsLegs(R,O){
   const find=playerFinder(R),legs=[],miss=new Set();
@@ -1534,7 +1550,7 @@ function blockRealDream(R,OL){
   const book=S.real.book,list=realDreams(R,OL,book,S.real);
   const f=x=>(x*100).toLocaleString('es-CL',{maximumFractionDigits:1})+'%';
   return`<section class="block" id="real"><h2>Soñadoras con cuotas reales</h2>
-  <div class="controls"><button class="btn" data-genreal="1">Actualizar con las cuotas ingresadas</button>${!R.odds?'<button class="btn" data-genreal="0">Volver a las combinadas del modelo</button>':''}${R.nMan?`<span>${R.nMan} cuotas ingresadas a mano${R.odds?', además de las importadas':''}</span>`:''}</div>
+  <div class="controls" hidden><button class="btn" data-genreal="1">Actualizar con las cuotas ingresadas</button>${R.nMan?`<span>${R.nMan} cuotas importadas${R.odds?', además de las importadas':''}</span>`:''}</div>
   <p class="sub">Combinaciones de 1 a ${S.real.max} piernas con valor en ${esc(bookName(book))}, sin número fijo de piernas: la cuota sale de las piernas, no al revés. Incluye piernas del mismo jugador. Cada pierna se modela como un puesto que sigue con el reemplazante si sustituyen al jugador (Suplente+ en bet365, Cambio de Oro en Betano).</p>
   ${realControls(books)}
   ${list.length?`<ul class="picks">${list.map(o=>`<li><div>${o.legs.map(l=>{const sn=subNote(l);return`${esc(legTxt(l))} <small style="display:inline">${l.odd.toFixed(2)}${l.other?` (${esc(bookName(l.other.book))} ${l.other.odd.toFixed(2)})`:''}, modelo ${pct(l.pr)}</small> ${flagTag(l)}${sn?`<small>${esc(sn)}</small>`:''}`}).join('<br>')}
@@ -2085,7 +2101,7 @@ function renderAnalysisInner(){
   if(natT&&R.src!=='mercado')notes.push('Partido de selecciones: la app no tiene un rating de fuerza para selecciones, así que compara a ambos equipos solo por sus últimos partidos, que se jugaron contra rivales de nivel muy distinto. Importa las cuotas de resultado (1X2) y de más/menos goles para anclar la fuerza al mercado; es lo más fiable en este tipo de partidos.');
   else if(R.src==='liga')notes.push(loadElo()?'Fuerza estimada por nivel de liga: no se encontró el Elo de alguno de los equipos (puedes asignarlo abajo). Incluye las cuotas de resultado y goles para anclarla al mercado.':'Fuerza estimada por nivel de liga: menos precisa. Importa los ratings Elo desde clubelo.com, o incluye las cuotas de resultado y goles para anclarla al mercado.');
   nearNotes(D,fx).forEach(n=>notes.push(n));
-  try{const H=hotPlayers(R);if(H.length)notes.push('Por encima de lo normal: '+H.slice(0,3).map(x=>`${x.label}, ${pct(x.p)} hoy frente a ${pct(x.pb)} con su ritmo normal (${x.why.join('; ')})`).join('. ')+'. Si la casa le paga como a su ritmo normal, puede haber valor.')}catch(e){}
+  try{const H=hotPlayers(R);if(H.length)notes.push('Por encima de lo normal: '+H.slice(0,3).map(x=>`${x.label}, ${pct(x.p)} hoy frente a ${pct(x.pb)} con su ritmo normal (${x.why.join('; ')}). ${x.pay?payTxt(x):''}`).join(' ')+(H.some(x=>x.pay)?'':' Importa las cuotas del partido para saber si la casa paga de más.'))}catch(e){}
   if(!fx.arch&&!fx.fin)try{stakeNotes(D,fx).forEach(n=>notes.push(n))}catch(e){}
   if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(R.refS.avg)} amarillas por partido esta temporada${fx.ref.lg?` en ${fx.ref.comp||'esta competición'}`:''} (${fx.ref.g} ${fx.ref.g===1?'partido':'partidos'}${fx.ref.last&&fx.ref.last.length?`; últimos: ${fx.ref.last.join(', ')}`:''})${R.refS.out.length?`. El promedio simple sería ${fmt2(R.refS.raw)}, pero ${R.refS.out.length===1?'el partido de '+R.refS.out[0]+' amarillas está':'los partidos de '+R.refS.out.join(' y ')+' amarillas están'} muy fuera de su rango habitual, así que pesa${R.refS.out.length===1?'':'n'} menos`:''}; los equipos de estos datos promedian ${fmt2(R.refLA)} amarillas por partido esta temporada. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': saca más amarillas de lo normal':R.refF<.97?': saca menos amarillas de lo normal':''}. El ajuste es parcial (más peso cuantos más partidos haya dirigido), porque los equipos también influyen.`);
   else if(fx.ref&&fx.ref.ys&&!fx.ref.g)notes.push(`Árbitro: ${fx.ref.n}, sin partidos dirigidos esta temporada en esta competición: las tarjetas no se ajustan por árbitro.`);
@@ -2148,7 +2164,7 @@ function renderAnalysisInner(){
   ${blockPlayers(R)}
   ${blockSubs(R)}
   ${blockPicks(R)}
-  ${(R.odds||(R.nMan&&S.realGen===fx.id))?blockValue(R,R.OL)+blockRealDream(R,R.OL):blockDream(R)}
+  ${R.OL&&R.OL.legs.length?blockValue(R,R.OL)+blockRealDream(R,R.OL):`<section class="block" id="real"><h2>Más probables con valor y combinadas soñadoras</h2><p class="sub">Se calculan solo con cuotas reales de la casa. Importa las cuotas de jugadores de este partido con el botón "Importar cuotas de este partido" (arriba) y aparecerán aquí.</p></section>`}
   <p class="foot">Las probabilidades son estimaciones estadísticas basadas en pocos partidos y no consideran lesiones, sanciones ni motivación. La cuota justa es 1 dividido por la probabilidad, sin el margen de la casa. Una cuota de la casa mayor que la justa indica posible valor, no una apuesta segura. † indica que el jugador entró desde el banco.${S.D&&S.D.nt?' En selecciones, una «c» marca un partido con su club; los datos de club pesan la mitad que los de la selección.':''}</p>`;
 }
 
@@ -2268,9 +2284,13 @@ function playerTable(list,mk,team,id,real,conf,fxid){
     :list.filter(p=>mk==='sv'?p.isGK&&p.lam.sv>.2:!p.isGK&&p.expMin>=15&&p.lam[mk]>=.25).sort((a,b)=>b.lam[mk]-a.lam[mk]).slice(0,mk==='sv'?2:10);
   const head=`<div class="teamhead"><img src="${logo(id)}" alt="">${esc(team)}${conf?' <small style="font-family:var(--fb);font-weight:400;color:var(--muted)">titulares confirmados</small>':''}</div>`;
   if(!rows.length)return head+'<p class="foot">Sin datos suficientes para este mercado.</p>';
-  const MAN=S.man.on?loadMan(fxid):null,imp=S.man.on?loadOdds(fxid):null,bk=S.man.book;
+  const OL=S.result&&S.result.fx.id===fxid?S.result.OL:null;
   const cell=(p,l,btn)=>{
-    if(!S.man.on||p.noData)return btn;
+    if(p.noData||!OL)return btn;
+    const ls=OL.legs.filter(x=>x.p.id===p.id&&x.mk===mk&&x.k===l);if(!ls.length)return btn;
+    const b=ls.reduce((a,c)=>c.odd>a.odd?c:a);
+    return`<span class="mcell">${btn}<span class="minp ${valCls(b.pr*b.odd)}" title="${esc(ls.map(x=>bookName(x.book)+' '+x.odd.toFixed(2)).join(', '))}. ${valTitle(b.pr,b.odd)}">${b.odd.toFixed(2)}</span></span>`;
+    const MAN=null,imp=null,bk=null;
     const pr=p.probSlot(mk,l),v=MAN&&MAN[bk]&&MAN[bk][mk]&&MAN[bk][mk][p.id]&&MAN[bk][mk][p.id][l];
     let ph='';if(imp&&imp.casas&&imp.casas[bk]){const okey=Object.keys(imp.casas[bk]).find(k=>OKEY[k]===mk),pl=okey&&imp.casas[bk][okey];if(pl){const f=Object.entries(pl).find(([n])=>normName(n)===normName(p.name));if(f&&f[1][l])ph=f[1][l]}}
     return`<span class="mcell">${btn}<input class="minp ${v?valCls(pr*v):''}" type="number" inputmode="decimal" step="0.01" min="1.01" placeholder="${ph||'cuota'}" aria-label="Cuota de ${esc(bookName(bk))}: ${esc(p.name)}, más de ${l-.5} ${M.unit}" data-pid="${p.id}" data-mk="${mk}" data-k="${l}" data-pr="${pr}" value="${v||''}"${v?` title="${valTitle(pr,v)}"`:''}></span>`;
@@ -2301,11 +2321,12 @@ function blockPlayers(R){
   return`<section class="block" id="players"><h2>Proyecciones de jugadores</h2>
   <p class="sub">Tasa por 90 minutos de cada jugador, ajustada por los minutos que suele jugar y por el volumen que se espera del equipo ante este rival. Con 4 partidos o más, la probabilidad combina el modelo con el porcentaje real de partidos en que superó la línea, lo que premia la regularidad. ${src}</p>
   <div class="tabs" role="tablist">${Object.entries(MARKETS).map(([k,m])=>`<button role="tab" data-market="${k}" aria-selected="${S.market===k}">${m.label}</button>`).join('')}</div>
-  <div class="controls manbar"><label style="flex-direction:row;gap:.5rem;align-items:center"><input type="checkbox" id="manOn"${S.man.on?' checked':''}> Ingresar cuotas de la casa</label>
+  ${R.OL&&R.OL.legs.length?'<p class="foot">Junto a cada cuota justa aparece la mejor cuota importada de la casa: <span class="minp vhi">verde fuerte</span> mucho valor, <span class="minp vok">verde</span> algo de valor, <span class="minp vno">gris</span> sin valor.</p>':''}
+  <div class="controls manbar" hidden><label style="flex-direction:row;gap:.5rem;align-items:center"><input type="checkbox" id="manOn"${S.man.on?' checked':''}> Ingresar cuotas de la casa</label>
     ${S.man.on?`<label>Casa<select id="manBook">${['bet365','betano'].map(x=>`<option value="${x}"${S.man.book===x?' selected':''}>${bookName(x)}</option>`).join('')}</select></label>
     <span class="mlegend"><span class="minp vhi">+20%</span> mucho valor <span class="minp vok">+3%</span> algo de valor <span class="minp vno">−</span> sin valor</span>
     <span>${manCount(R.fx.id)} cuotas ingresadas</span>`:''}</div>
-  ${S.man.on?'<p class="foot">Escribe la cuota de la casa junto a cada cuota justa. El color compara tu cuota con la probabilidad del modelo, considerando Suplente+ y Cambio de Oro. Las cuotas se guardan solas; luego usa "Generar combinadas con cuotas reales" en Combinadas soñadoras.</p>':''}
+  ${0?'<p class="foot">Escribe la cuota de la casa junto a cada cuota justa. El color compara tu cuota con la probabilidad del modelo, considerando Suplente+ y Cambio de Oro. Las cuotas se guardan solas; luego usa "Generar combinadas con cuotas reales" en Combinadas soñadoras.</p>':''}
   ${playerTable(R.hPl,S.market,R.fx.h.name,R.fx.h.id,R.real&&R.real.pl,R.luH&&R.luH.conf==='confirmed',R.fx.id)}
   ${playerTable(R.aPl,S.market,R.fx.a.name,R.fx.a.id,R.real&&R.real.pl,R.luA&&R.luA.conf==='confirmed',R.fx.id)}
   ${R.real?realExtras(R):''}</section>`;
@@ -2382,6 +2403,11 @@ function genTeamAll(){
 /* Jugadores "por encima de lo normal": la proyección de hoy supera claramente lo que daría su promedio,
    y hay una razón concreta (viene rematando más o el rival concede más de lo normal). */
 const HOT_LINES={sh:[1,2,3,4,5],on:[1,2,3]};
+function attachOdds(R){if(R.OL===undefined){R.odds=loadOdds(R.fx.id);R.nMan=manCount(R.fx.id);R.OL=(R.odds||R.nMan)?oddsLegs(R,R.odds):null}return R}
+function payTxt(x){
+  if(!x.pay)return'Sin cuotas importadas de este jugador: importa las cuotas del partido para saber si la casa paga de más.';
+  const P=x.pay,L=String(P.k-.5).replace('.',','),v=Math.round((P.ev-1)*100);
+  return`${bookName(P.book)} paga ${P.odd.toFixed(2)} por más de ${L} (implica ${pct(P.imp)}; el modelo da ${pct(P.pr)}): `+(P.ev>=1.1?`la casa paga de más, valor +${v}%.`:P.ev>=1.03?`paga algo de más, valor +${v}%.`:`no paga de más (${v>=0?'+':''}${v}%).`)}
 function hotPlayers(R){
   const out=[];
   [[R.hPl,R.fx.h.name],[R.aPl,R.fx.a.name]].forEach(([L,team])=>(L||[]).forEach(p=>{
@@ -2395,7 +2421,9 @@ function hotPlayers(R){
       const why=[];if(form)why.push(`viene con ${b.rec.join(', ')} en sus últimos 3 partidos (${f1(b.recP)} por 90 minutos, antes ${f1(b.oldP)})`);
       {const[h,n]=b.hr(best.l);why.push(`superó esa línea en ${h} de sus ${n} partidos como titular`)}
       if(match)why.push(`el partido proyecta ${Math.round((b.f-1)*100)}% más ${k==='sh'?'remates':'remates al arco'} de su equipo que lo habitual`);
-      out.push({name:p.name,team,k,l:best.l,p:best.pn,pb:best.pb,up:best.pn-best.pb,why,label:`${p.name} (${team}): más de ${String(best.l-.5).replace('.',',')} ${k==='sh'?'remates':'remates al arco'}`});
+      let pay=null;attachOdds(R);if(R.OL){const ls=R.OL.legs.filter(x=>x.p.id===p.id&&x.mk===k&&x.pr>=.5);
+        const at=ls.filter(x=>x.k===best.l),pool=at.length?at:ls;if(pool.length){const b2=pool.reduce((a,c)=>c.ev>a.ev?c:a);pay={book:b2.book,odd:b2.odd,k:b2.k,pr:b2.pr,ev:b2.ev,imp:1/b2.odd}}}
+      out.push({pid:p.id,pay,name:p.name,team,k,l:best.l,p:best.pn,pb:best.pb,up:best.pn-best.pb,why,label:`${p.name} (${team}): más de ${String(best.l-.5).replace('.',',')} ${k==='sh'?'remates':'remates al arco'}`});
     })}));
   const seen=new Set();return out.sort((a,b)=>b.up-a.up).filter(x=>{const k=x.name+x.k;if(seen.has(k))return false;seen.add(k);return true});
 }
@@ -2421,7 +2449,7 @@ function renderTeamAll(){
     let day='';
     R.rows.forEach(({L,fx,R:A})=>{
       const ms=SEC_FAM[sec]?pickTeamMarkets(teamMarkets(A).filter(m=>SEC_FAM[sec].includes(m.fam)),T.min,T.all).map(m=>({label:m.label,p:m.p,sub:TFAM[m.fam]}))
-        :sec==='hot'?hotPlayers(A).map(x=>({label:x.label,p:x.p,sub:`${pct(x.p)} hoy, ${pct(x.pb)} con su ritmo normal: ${x.why.join('; ')}`}))
+        :sec==='hot'?hotPlayers(A).map(x=>({label:x.label,p:x.p,pay:x.pay,sub:`${pct(x.p)} hoy, ${pct(x.pb)} con su ritmo normal: ${x.why.join('; ')}. ${payTxt(x)}`}))
         :playerPicks(A,sec,T.min,T.all);
       const focus=T.focus===L.id+'|'+fx.id;if(!ms.length&&!focus&&!T.showAll)return;if(ms.length)nRows++;
       const d=fmtDay(fx.ts*1000);if(d!==day){body+=`<div class="day" style="cursor:default">${esc(d)}</div>`;day=d}
@@ -2757,10 +2785,10 @@ function openOdds(){
 function pastePreview(){
   const t=document.getElementById('oddsText').value,box=document.getElementById('pPrev');omsg.innerHTML='';
   if(!t.trim()||/^\s*\{/.test(t)){box.innerHTML='';return null}
-  const P=parsePasted(S.result,t,document.getElementById('pMk').value),ML={sh:'remates',on:'remates al arco',sv:'atajadas'};
+  const P=parsePastedAll(S.result,t,document.getElementById('pMk').value),ML={sh:'remates',on:'remates al arco',sv:'atajadas'};
   if(!P.mk){box.innerHTML='<div class="msg note">No reconocí el mercado en el texto: elígelo en "Mercado".</div>';return null}
   if(!P.rows.length){box.innerHTML=`<div class="msg note">No encontré jugadores de este partido con cuotas en el texto pegado.${P.miss.length?' Nombres sin coincidencia: '+esc(P.miss.slice(0,8).join(', '))+'.':''} Prueba copiando la tabla completa, con los nombres y los encabezados (1+, 2+…).</div>`;return null}
-  box.innerHTML=`<p class="foot">Encontré <b>${P.rows.length}</b> cuotas de <b>${ML[P.mk]}</b>. Revisa que coincidan con la página antes de importar:</p><div class="wrap"><table><tr><th>Jugador</th><th>Línea</th><th>Cuota</th><th>Modelo</th><th>Valor</th></tr>${P.rows.map(r=>{const ev=r.pr*r.odd;return`<tr><td>${esc(r.f.p.name)}</td><td>${r.k}+</td><td>${r.odd.toFixed(2)}</td><td>${pct(r.pr)}</td><td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td></tr>`}).join('')}</table></div>${P.miss.length?`<p class="foot">Sin coincidencia en este partido (se ignoran): ${esc(P.miss.slice(0,10).join(', '))}.</p>`:''}`;
+  box.innerHTML=`<p class="foot">Encontré <b>${P.rows.length}</b> cuotas de <b>${P.mk.split(',').map(m=>ML[m]).join(', ')}</b>. Revisa que coincidan con la página antes de importar:</p><div class="wrap"><table><tr><th>Jugador</th><th>Mercado</th><th>Línea</th><th>Cuota</th><th>Modelo</th><th>Valor</th></tr>${P.rows.map(r=>{const ev=r.pr*r.odd;return`<tr><td>${esc(r.f.p.name)}</td><td>${ML[r.mk]}</td><td>${r.k}+</td><td>${r.odd.toFixed(2)}</td><td>${pct(r.pr)}</td><td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td></tr>`}).join('')}</table></div>${P.miss.length?`<p class="foot">Sin coincidencia en este partido (se ignoran): ${esc(P.miss.slice(0,10).join(', '))}.</p>`:''}${P.skipped&&P.skipped.length?`<p class="foot">Mercados de equipo copiados que todavía no se importan: ${esc([...new Set(P.skipped)].slice(0,8).join(', '))}.</p>`:''}`;
   return P;
 }
 ['input','change'].forEach(ev=>{document.getElementById('oddsText').addEventListener(ev,pastePreview);document.getElementById('pMk').addEventListener(ev,pastePreview)});
@@ -2770,7 +2798,7 @@ document.getElementById('oddsSave').addEventListener('click',()=>{
   const raw=document.getElementById('oddsText').value;
   if(raw.trim()&&!/^\s*\{/.test(raw)){const P=pastePreview();if(!P)return;
     const book=document.getElementById('pCasa').value,R=S.result,M=loadMan(R.fx.id)||{};store.set('cj:pcasa',book);
-    M[book]=M[book]||{};M[book][P.mk]=M[book][P.mk]||{};P.rows.forEach(r=>{const pid=String(r.f.p.id);(M[book][P.mk][pid]=M[book][P.mk][pid]||{})[r.k]=r.odd});
+    M[book]=M[book]||{};P.rows.forEach(r=>{const pid=String(r.f.p.id),mm=M[book][r.mk]=M[book][r.mk]||{};(mm[pid]=mm[pid]||{})[r.k]=r.odd});
     saveMan(R.fx.id,M);odlg.close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis();const v=document.getElementById('value');if(v)v.scrollIntoView({block:'start'});return}
   try{
     const O=parseOdds(document.getElementById('oddsText').value),R=S.result;

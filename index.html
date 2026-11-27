@@ -183,6 +183,19 @@ section.block.collapsed>*:not(h2){display:none}
 .mkrow{flex-wrap:wrap;align-items:flex-end}
 .mk{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem;min-width:0}
 .mkin{width:5.5rem;padding:.35rem .45rem;font:inherit;font-variant-numeric:tabular-nums}
+.refchip,.fx .teams .refchip{display:inline-block!important;width:auto!important;padding:0 .35rem;border-radius:4px;background:#F2C94C;color:#3a2a00;font-weight:700;font-variant-numeric:tabular-nums;font-size:.85em}
+.viewmode{display:flex;gap:.35rem;margin-bottom:.6rem}
+.viewmode button{flex:1;border:1px solid var(--line);background:transparent;border-radius:6px;padding:.4rem;font-weight:600;cursor:pointer;color:inherit}
+.viewmode button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.daystrip{display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem;margin-bottom:.9rem}
+.daystrip button{border:1px solid var(--line);background:transparent;border-radius:6px;padding:.35rem .2rem;cursor:pointer;color:inherit;line-height:1.15;font-size:.82rem}
+.daystrip button b{display:block;font-size:.9rem}
+.daystrip button small{display:inline-block;margin-top:.15rem;padding:0 .35rem;border-radius:9px;background:var(--line);font-variant-numeric:tabular-nums}
+.daystrip button[aria-selected=true]{background:#F2C94C;color:#2a2000;border-color:#E0B53A}
+.daystrip button[aria-selected=true] small{background:rgba(0,0,0,.12)}
+.compgrp{margin:.7rem 0 .25rem;font-weight:700;display:flex;justify-content:space-between;gap:.5rem;align-items:baseline}
+.compgrp small{font-weight:400;opacity:.7}
+.fx .ref{font-size:.78rem;opacity:.85}
 </style>
 </head>
 <body>
@@ -192,6 +205,7 @@ section.block.collapsed>*:not(h2){display:none}
 </header>
 <main class="layout">
   <aside class="side">
+    <div class="viewmode" id="viewmode"></div>
     <div class="leagues" role="tablist" id="leagues"></div>
     <div class="dsinfo" id="dsinfo"></div>
     <div id="fixtures"></div>
@@ -228,12 +242,13 @@ section.block.collapsed>*:not(h2){display:none}
 </dialog>
 
 <script type="text/plain" id="xsrc">async function cjExtract(test){
-  var LG={bundesliga:{n:'Alemania',ln:'Bundesliga',ut:35,refs:[2673,2672],r:'Jornada',cups:[217]},laliga:{n:'España',ln:'LaLiga',ut:8,refs:[2829,2817],r:'Jornada',cups:[329]},premier:{n:'Inglaterra',ln:'Premier League',ut:17,refs:[42,17],r:'Jornada',cups:[19,21]},ligue1:{n:'Francia',ln:'Ligue 1',ut:34,refs:[1644,1649],r:'Jornada',cups:[335]},seriea:{n:'Italia',ln:'Serie A',ut:23,refs:[2687,2692,2697,2714],r:'Jornada',cups:[328]},argentina:{n:'Argentina',ln:'Liga Profesional',ut:155,refs:[3211,3202],r:'Fecha',cups:[1024],playoffs:1,cat:'Argentina'},brasileirao:{n:'Brasil',ln:'Brasileirão',ut:325,refs:[5981,1963],r:'Fecha',cups:[373]},ucl:{n:'Champions League',ut:7,r:'Fecha',euro:1,bd:9},uel:{n:'Europa League',ut:679,r:'Fecha',euro:1,bd:9},uecl:{n:'Conference League',ut:17015,r:'Fecha',euro:1,bd:9},libertadores:{n:'Libertadores',ut:384,r:'Fecha',euro:1,bd:18},sudamericana:{n:'Sudamericana',ut:480,r:'Fecha',euro:1,bd:18},unl:{n:'Nations League',ut:10783,refs:[],r:'Fecha',euro:1,nt:1},afcon:{n:'Copa Africana de Naciones',ut:1848,uts:[1848,270],r:'Fecha',euro:1,nt:1,bd:12}};
+  var LG={bundesliga:{n:'Alemania',ln:'Bundesliga',ut:35,refs:[2673,2672],r:'Jornada',cups:[217],ut2:44},laliga:{n:'España',ln:'LaLiga',ut:8,refs:[2829,2817],r:'Jornada',cups:[329],ut2:54},premier:{n:'Inglaterra',ln:'Premier League',ut:17,refs:[42,17],r:'Jornada',cups:[19,21],ut2:18},ligue1:{n:'Francia',ln:'Ligue 1',ut:34,refs:[1644,1649],r:'Jornada',cups:[335],ut2:182},seriea:{n:'Italia',ln:'Serie A',ut:23,refs:[2687,2692,2697,2714],r:'Jornada',cups:[328],ut2:53},argentina:{n:'Argentina',ln:'Liga Profesional',ut:155,refs:[3211,3202],r:'Fecha',cups:[1024],playoffs:1,cat:'Argentina',ut2:703},brasileirao:{n:'Brasil',ln:'Brasileirão',ut:325,refs:[5981,1963],r:'Fecha',cups:[373],ut2:390},eredivisie:{n:'Países Bajos',ln:'Eredivisie',ut:37,r:'Jornada',cups:[330],ut2:131},superlig:{n:'Turquía',ln:'Süper Lig',ut:52,r:'Jornada',cups:[96],ut2:98},ligamx:{n:'México',ln:'Liga MX',ut:11621,r:'Jornada',cups:[],playoffs:1},ucl:{n:'Champions League',ut:7,r:'Fecha',euro:1,bd:9},uel:{n:'Europa League',ut:679,r:'Fecha',euro:1,bd:9},uecl:{n:'Conference League',ut:17015,r:'Fecha',euro:1,bd:9},libertadores:{n:'Libertadores',ut:384,r:'Fecha',euro:1,bd:18},sudamericana:{n:'Sudamericana',ut:480,r:'Fecha',euro:1,bd:18},unl:{n:'Nations League',ut:10783,refs:[],r:'Fecha',euro:1,nt:1},afcon:{n:'Copa Africana de Naciones',ut:1848,uts:[1848,270],r:'Fecha',euro:1,nt:1,bd:12}};
   var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
   var missing=0;
   var utOf=function(x){var e=x.events||{};return(x.unique_tournaments&&x.unique_tournaments.id)||e.uniqueTournamentId||(x.tournaments&&x.tournaments.uniqueTournamentId)};
   var badComp=/Women|Femen|F[ée]minin|Frauen|Reserve|Youth|U-?1\d|U-?2[0-3]|Primavera|Juvenil|Amateur/i;
-  function mkFx(x,nowS){var e=x.events;return{id:e.id,r:e.roundInfo||null,ts:+e.timeStartTimestamp,h:{id:x.homeTeam.id,iid:x.homeTeam.internalId,name:x.homeTeam.name},a:{id:x.awayTeam.id,iid:x.awayTeam.internalId,name:x.awayTeam.name},lu:{},
+  function refOf(x){return x&&x.refereeName?{n:x.refereeName,avg:x.refereeAvgCards!=null?Math.round(+x.refereeAvgCards*100)/100:null,g:x.refereeGames||null,y:x.refereeYellowCards||null,r:x.refereeRedCards||null}:null}
+  function mkFx(x,nowS){var e=x.events;return{ref:refOf(x),id:e.id,r:e.roundInfo||null,ts:+e.timeStartTimestamp,h:{id:x.homeTeam.id,iid:x.homeTeam.internalId,name:x.homeTeam.name},a:{id:x.awayTeam.id,iid:x.awayTeam.internalId,name:x.awayTeam.name},lu:{},
     fin:(e.status!=='notstarted'||+e.timeStartTimestamp<=nowS)?1:0,cut:utOf(x),comp:(x.tournaments&&x.tournaments.name)||'',slug:e.roundSlug||'',cid:e.customId||'',g:(x.homeTeam.gender==='F'||x.awayTeam.gender==='F')?'F':''}}
   async function J(u,opt){
     for(var a=0;a<4;a++){
@@ -312,13 +327,20 @@ section.block.collapsed>*:not(h2){display:none}
         comp:(E.tournaments&&E.tournaments.name)||(E.unique_tournaments&&E.unique_tournaments.name)||'',fin:e.status&&e.status!=='notstarted'?1:0}];
       fx[0].g=(E.homeTeam.gender==='F'||E.awayTeam.gender==='F')?'F':(E.homeTeam.gender||'');
       fx[0].cut=eut;fx[0].slug=e.roundSlug||'';fx[0].cid=e.customId||'';var nowS=Math.floor(Date.now()/1000),WIN=null;
+      if(e.refereeId){var RF=await J('/api/referee/'+e.refereeId,true),rd=RF&&RF.data;if(rd&&rd.games)fx[0].ref={n:rd.name,avg:Math.round(rd.yellowCards/rd.games*100)/100,g:rd.games,y:rd.yellowCards,r:rd.redCards,career:1}}
       NT=eut===10783||!!(E.homeTeam.national&&E.awayTeam.national);
       if(NT){fx[0].h.iid=E.homeTeam.internalId;fx[0].a.iid=E.awayTeam.internalId;if(eut===10783)fx[0].grp=fx[0].comp}
     }else{
     var L=LG[key];
     say('Buscando la temporada actual de '+L.n+'…');
     var EURO=!!L.euro,tid=EURO?'':L.ut,season=null,ev=null;
-    for(var ri=0;ri<L.refs.length&&!ev;ri++){
+    if(!L.refs||!L.refs.length){
+      var nowP=Math.floor(Date.now()/1000),PRB=await J('/api/event/by-date?startOfDay='+(nowP-21*86400)+'&endOfDay='+(nowP+10*86400),true);
+      var cand=((PRB&&PRB.data)||[]).filter(function(x){return utOf(x)===L.ut&&x.tournaments&&!/Playoff/i.test(x.tournaments.name)&&!badComp.test(x.tournaments.name)}).sort(function(a,b){return b.events.timeStartTimestamp-a.events.timeStartTimestamp});
+      if(cand.length){var c0=cand[0],yy=new Date(c0.events.timeStartTimestamp*1000).getUTCFullYear(),mm=new Date(c0.events.timeStartTimestamp*1000).getUTCMonth();
+        ev={tournaments:{internalId:c0.tournaments.internalId},events:{seasonId:c0.events.seasonId}};season={seasonId:c0.events.seasonId,seasonName:(mm>=6?yy:yy-1)+'-'+String((mm>=6?yy+1:yy)%100).padStart(2,'0')}}
+    }
+    for(var ri=0;ri<(L.refs||[]).length&&!ev;ri++){
       var ts=await J('/api/team/'+L.refs[ri]+'/tournaments-and-seasons',true);
       var s0=ts&&ts[L.ut]&&ts[L.ut].seasons&&ts[L.ut].seasons[0];if(!s0)continue;
       var pp=await J('/api/team/'+L.refs[ri]+'/players/performance?tournamentId=&limit=20&location=both',true);
@@ -348,13 +370,14 @@ section.block.collapsed>*:not(h2){display:none}
     say('Buscando copas y partidos jugados en las últimas 36 horas…');
     var nowS=Math.floor(Date.now()/1000),bd=await J('/api/event/by-date?startOfDay='+(nowS-36*3600)+'&endOfDay='+(nowS+10*86400),true);
     var WIN=(bd&&bd.data)||[],lgTeams=new Set();fx.forEach(function(f){lgTeams.add(f.h.id);lgTeams.add(f.a.id)});
+    var proTeams=new Set(lgTeams);WIN.forEach(function(x){var u=utOf(x);if(x.homeTeam&&x.awayTeam&&(u===L.ut||(L.ut2&&u===L.ut2))){proTeams.add(x.homeTeam.id);proTeams.add(x.awayTeam.id)}});
     var isCup=function(x){var ut=utOf(x),tn=(x.tournaments&&x.tournaments.name)||'',cn=(x.categories&&x.categories.name)||'';
       if(!x.homeTeam||!x.awayTeam||x.homeTeam.gender==='F'||badComp.test(tn))return false;
       return(L.cups||[]).indexOf(ut)>=0||(L.playoffs&&ut===L.ut&&/Playoff/i.test(tn))||(L.cat&&cn===L.cat&&/Supercopa|Trofeo de Campeones|Recopa/i.test(tn))};
     WIN.forEach(function(x){var e=x.events||{},ut=utOf(x);
       if(!x.homeTeam||!x.awayTeam||fx.some(function(f){return f.id===e.id}))return;
       if(isCup(x)){
-        if(lgTeams.size&&!lgTeams.has(x.homeTeam.id)&&!lgTeams.has(x.awayTeam.id))return;
+        if(lgTeams.size&&!proTeams.has(x.homeTeam.id)&&!proTeams.has(x.awayTeam.id))return;
         fx.push(mkFx(x,nowS));return;
       }
       if(ut!==L.ut||e.seasonId!==season.seasonId||e.status==='notstarted'||+e.timeStartTimestamp>nowS)return;
@@ -381,6 +404,8 @@ section.block.collapsed>*:not(h2){display:none}
       var near={};POOL.forEach(function(x){if(!x.homeTeam||!x.awayTeam||!x.events)return;[[x.homeTeam.id,x.awayTeam.name],[x.awayTeam.id,x.homeTeam.name]].forEach(function(p){(near[p[0]]=near[p[0]]||[]).push([+x.events.timeStartTimestamp,(x.tournaments&&x.tournaments.name)||'',p[1],x.events.id])})});
       fx.forEach(function(f){if(f.fin)return;var nb=function(id){return(near[id]||[]).filter(function(r){return r[3]!==f.id&&Math.abs(r[0]-f.ts)<=4*86400}).filter(function(r,i,a){return a.findIndex(function(z){return z[3]===r[3]})===i}).sort(function(a,b){return a[0]-b[0]}).map(function(r){return r.slice(0,3)})};f.near={h:nb(f.h.id),a:nb(f.a.id)}});
     }
+    var RP=((PAST&&PAST.data)||[]).concat(WIN||[]);
+    fx.forEach(function(f){if(f.ref)return;var x=RP.find(function(x){return x.events&&x.events.id===f.id});var r=refOf(x);if(r)f.ref=r});
     var teams={},n=0;
     var lgSet=new Set();fx.forEach(function(f){if(!f.cut||f.cut===L.ut){lgSet.add(f.h.id);lgSet.add(f.a.id)}});
     var tidOf=function(id){return EURO?'':lgSet.has(id)?tid:''};
@@ -618,11 +643,11 @@ section.block.collapsed>*:not(h2){display:none}
 </script>
 <script>
 /* ===================== Configuración ===================== */
-const LEAGUES=[{id:'bundesliga',name:'Alemania'},{id:'laliga',name:'España'},{id:'premier',name:'Inglaterra'},{id:'ligue1',name:'Francia'},{id:'seriea',name:'Italia'},{id:'argentina',name:'Argentina'},{id:'brasileirao',name:'Brasil'},{id:'ucl',name:'Champions'},{id:'uel',name:'Europa League'},{id:'uecl',name:'Conference'},{id:'libertadores',name:'Libertadores'},{id:'sudamericana',name:'Sudamericana'},{id:'unl',name:'Nations League'},{id:'afcon',name:'Copa Africana'},{id:'custom',name:'Específicos'}];
-const LEAGUE_LN={bundesliga:'Bundesliga',laliga:'LaLiga',premier:'Premier League',ligue1:'Ligue 1',seriea:'Serie A',argentina:'Liga Profesional',brasileirao:'Brasileirão'};
+const LEAGUES=[{id:'bundesliga',name:'Alemania'},{id:'laliga',name:'España'},{id:'premier',name:'Inglaterra'},{id:'ligue1',name:'Francia'},{id:'seriea',name:'Italia'},{id:'argentina',name:'Argentina'},{id:'brasileirao',name:'Brasil'},{id:'eredivisie',name:'Países Bajos'},{id:'superlig',name:'Turquía'},{id:'ligamx',name:'México'},{id:'ucl',name:'Champions'},{id:'uel',name:'Europa League'},{id:'uecl',name:'Conference'},{id:'libertadores',name:'Libertadores'},{id:'sudamericana',name:'Sudamericana'},{id:'unl',name:'Nations League'},{id:'afcon',name:'Copa Africana'},{id:'custom',name:'Específicos'}];
+const LEAGUE_LN={bundesliga:'Bundesliga',laliga:'LaLiga',premier:'Premier League',ligue1:'Ligue 1',seriea:'Serie A',argentina:'Liga Profesional',brasileirao:'Brasileirão',eredivisie:'Eredivisie',superlig:'Süper Lig',ligamx:'Liga MX'};
 /* Nivel relativo de cada liga local (aproximado, basado en el rendimiento europeo de sus clubes) */
 const LEVELS={17:1.00,8:0.95,35:0.93,23:0.93,34:0.86,238:0.80,37:0.78,38:0.72,52:0.72,45:0.68,215:0.66,185:0.66,172:0.65,36:0.64,39:0.64,202:0.62,218:0.62,20:0.62,40:0.60,170:0.60,210:0.60,266:0.58,211:0.58,
-  325:0.76,155:0.68,18:0.74,44:0.72,54:0.70,53:0.68,24:0.62,182:0.62,390:0.58,25:0.55,703:0.50};
+  325:0.76,155:0.68,11621:0.70,131:0.55,98:0.58,18:0.74,44:0.72,54:0.70,53:0.68,24:0.62,182:0.62,390:0.58,25:0.55,703:0.50};
 const LEVEL_DEFAULT=0.56;
 /* Ventaja de local, como factor respecto de cancha neutral.
    Clubes: la que usaba el modelo (goles x1.06 / x0.95, Elo +60, remates y córners x1.04 / x0.96).
@@ -655,8 +680,9 @@ const logo=id=>`https://images.statshub.com/team/${id}.png`;
 /* ===================== Almacenamiento ===================== */
 const store={
   get(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+  set(k,v){if(/^cj:ds:/.test(k))for(const x in DSC)delete DSC[x];try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 };
+const DSC={};function loadDSc(lg){if(!(lg in DSC))DSC[lg]=loadDS(lg);return DSC[lg]}
 function loadDS(lg){const D=store.get('cj:ds:'+lg);return D&&typeof pruneArchive==='function'?pruneArchive(D):D}
 
 /* ===================== Modelo ===================== */
@@ -972,6 +998,14 @@ function analyzeData(D,fx){
   }
   proj.h.cor=Math.sqrt(hP.cor*aP.cora)*HA.cor[0];proj.a.cor=Math.sqrt(aP.cor*hP.cora)*HA.cor[1];
   proj.h.cards=Math.sqrt(hP.cards*aP.cardsa)*HA.cards[0];proj.a.cards=Math.sqrt(aP.cards*hP.cardsa)*HA.cards[1];
+  let refF=null,refLA=null;
+  if(fx.ref&&fx.ref.avg>0){
+    const ms=Object.values(D.teams).flatMap(t=>t.matches).filter(m=>m.st&&m.st.yc!=null&&m.os&&m.os.yc!=null);
+    refLA=ms.length>=12?ms.reduce((s,m)=>s+m.st.yc+m.os.yc,0)/ms.length:4.3;
+    const g=fx.ref.g||10,w=.6*g/(g+15);
+    refF=Math.max(.75,Math.min(1.3,1+w*(fx.ref.avg/refLA-1)));
+    proj.h.cards*=refF;proj.a.cards*=refF;
+  }
   let aggD=null;
   if(KR&&fx.leg1&&fx.leg1.gh!=null){aggD=fx.leg1.h===fx.h.id?fx.leg1.gh-fx.leg1.ga:fx.leg1.ga-fx.leg1.gh;
     if(aggD!==0){const tr=aggD<0?'h':'a',ld=aggD<0?'a':'h';['sh','sot'].forEach(k=>{proj[tr][k]*=1.07;proj[ld][k]*=.93})}}
@@ -987,7 +1021,7 @@ function analyzeData(D,fx){
   proj.h.saves=Math.max(.3,proj.a.sot-lamA*.95);proj.a.saves=Math.max(.3,proj.h.sot-lamH*.95);
   const clH=D.nt&&D.teams[fx.h.id]?D.teams[fx.h.id].players:null,clA=D.nt&&D.teams[fx.a.id]?D.teams[fx.a.id].players:null;
   const hPl=playerModel(hG,proj.h,avgOf(hG,'poss'),luH&&luH.xi,luH&&luH.conf,luH&&luH.nm,clH),aPl=playerModel(aG,proj.a,avgOf(aG,'poss'),luA&&luA.xi,luA&&luA.conf,luA&&luA.nm,clA);
-  return{fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,pH,pD,pA,btts,o15,o25,o35,
+  return{fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,pH,pD,pA,btts,o15,o25,o35,
     csH:m.reduce((s,r)=>s+r[0],0),csA:m[0].reduce((s,x)=>s+x,0),scores:scores.slice(0,6),proj,hPl,aPl};
 }
 
@@ -1320,6 +1354,7 @@ const fair=p=>p>0.005?(1/p).toFixed(2):'—';
 const f1=x=>x==null?'—':x.toFixed(1);
 const f2=x=>x==null?'—':x.toFixed(2);
 const fmtTime=d=>new Intl.DateTimeFormat('es-CL',{hour:'2-digit',minute:'2-digit',timeZone:TZ}).format(new Date(d));
+const fmt2=x=>x==null?'—':(+x).toFixed(2).replace('.',',');
 const fmtDay=d=>{const s=new Intl.DateTimeFormat('es-CL',{weekday:'long',day:'numeric',month:'long',timeZone:TZ}).format(new Date(d));return s.charAt(0).toUpperCase()+s.slice(1)};
 const fmtStamp=d=>new Intl.DateTimeFormat('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:TZ}).format(new Date(d));
 let oddSeq=0;const oddReg={};
@@ -1440,7 +1475,7 @@ function realFor(fx){
 
 /* ===================== Eliminación directa ===================== */
 function isCupFx(D,fx){return!!(fx&&fx.cut&&D&&D.ut&&fx.cut!==D.ut)||/Playoff/i.test((fx&&fx.comp)||'')}
-function compShort(fx){const c=String(fx.comp||'');if(/Clausura Playoffs/i.test(c))return'Playoffs del Clausura';if(/Apertura Playoffs/i.test(c))return'Playoffs del Apertura';
+function compShort(fx){const c=String(fx.comp||'');if(/Liga MX/i.test(c)&&/Playoff/i.test(c))return'Liguilla Liga MX';if(/Clausura Playoffs/i.test(c))return'Playoffs del Clausura';if(/Apertura Playoffs/i.test(c))return'Playoffs del Apertura';
   if(/Africa Cup of Nations/i.test(c)){const g=c.match(/Group\s+([A-Z0-9]+)/i);return(/Qualif/i.test(c)?'Eliminatorias Copa Africana':'Copa Africana')+(g?' · Grupo '+g[1]:'')}
   return c.replace(/^(UEFA|CONMEBOL)\s+/,'').replace(/,.*$/,'')}
 function koRoundLabel(fx){const s=String(fx.slug||'').toLowerCase();
@@ -1464,10 +1499,11 @@ function koRules(D,fx){
   else if(ut===19){et=true;neutral=s==='semifinals'||fin;why='FA Cup: sin partidos de desempate; alargue y penales.'}
   else if(ut===155){et=true;neutral=fin;why='Playoffs de la Liga Profesional: alargue y penales; la final es en cancha neutral.'}
   else if(ut===10783){et=true;why='Nations League: sin gol de visitante; alargue y penales.'}
+  else if(ut===11621){if(two&&!fin){et=false;var tie='seed';why='Liguilla de la Liga MX: si la llave queda igualada no hay alargue ni penales; pasa el mejor ubicado en la tabla, que define de local.'}else{et=true;why='Final de la Liga MX: si queda igualada, alargue y penales.'}}
   else{et=true;neutral=fin&&!two;why='Si quedan empatados: alargue y penales.'}
   const ov=store.get('cj:ko:'+fx.id)||{};
   if(ov.et!=null)et=!!ov.et;if(ov.neutral!=null)neutral=!!ov.neutral;
-  return{et,neutral,two,leg:fx.leg1?2:fx.leg2||fx.leg1p?(fx.leg1p?2:1):0,why,ov};
+  return{et,neutral,two,leg:fx.leg1?2:fx.leg2||fx.leg1p?(fx.leg1p?2:1):0,why,ov,tie:typeof tie!=='undefined'&&ov.et==null?tie:null};
 }
 /* Probabilidad de clasificar: 90 minutos (o la llave completa), alargue (30 minutos al ritmo de ~0,9 por minuto) y penales 50/50 */
 function koProbs(D,R){
@@ -1487,6 +1523,7 @@ function koProbs(D,R){
   }else{dist=diffDist(R.lamH,R.lamA);etH=R.lamH*ETF;etA=R.lamA*ETF}
   let pH=0,pA=0,p0=0;for(const k in dist){if(+k>0)pH+=dist[k];else if(+k<0)pA+=dist[k];else p0+=dist[k]}
   let eW=0,eD=1,eL=0;if(K.et){const e=diffDist(etH,etA);eW=0;eD=0;eL=0;for(const k in e){if(+k>0)eW+=e[k];else if(+k<0)eL+=e[k];else eD+=e[k]}}
+  if(K.tie==='seed'){const toH=K.leg!==1;const h={n90:pH,et:0,pen:0,seed:toH?p0:0},a={n90:pA,et:0,pen:0,seed:toH?0:p0};h.q=h.n90+h.seed;a.q=a.n90+a.seed;return{h,a,pET:0,pPen:0,base,pending,seed:p0}}
   const pen=p0*(K.et?eD:1);
   const h={n90:pH,et:p0*(K.et?eW:0),pen:pen/2},a={n90:pA,et:p0*(K.et?eL:0),pen:pen/2};
   h.q=h.n90+h.et+h.pen;a.q=a.n90+a.et+a.pen;
@@ -1506,7 +1543,7 @@ function blockKO(R){
   const cell=(key,p)=>`<td class="num">${pct(p)}<br><span class="foot">justa ${fo(p)}</span></td><td>${inp(key,p)}</td>`;
   const rows=[['Clasifica','q'],[K.leg===1?'Clasifica sin alargue (en los 180 minutos)':'Clasifica en tiempo normal','n90']];
   if(K.et)rows.push(['Clasifica en tiempo extra','et']);
-  rows.push(['Clasifica en penales','pen']);
+  if(K.tie==='seed')rows.push(['Clasifica por mejor ubicación (llave igualada)','seed']);else rows.push(['Clasifica en penales','pen']);
   const L1=fx.leg1;
   const legTxt=K.leg===2?(L1&&L1.gh!=null?`Partido de vuelta. Ida: ${L1.h===fx.h.id?fx.h.name:fx.a.name} ${L1.gh}-${L1.ga} ${L1.h===fx.h.id?fx.a.name:fx.h.name}. Global para ${fx.h.name}: ${P.base>0?'+':''}${P.base}.`:'Partido de vuelta, pero no encontré el resultado de la ida: se calcula como si la llave empezara igualada.'):K.leg===1?'Partido de ida: la clasificación considera también la vuelta, en la cancha del otro equipo.':'Partido único.';
   return`<section class="block" id="ko"><h2>Clasificación</h2>
@@ -1516,7 +1553,7 @@ function blockKO(R){
     </tbody></table></div>
     <div class="scroll"><table><thead><tr><th>Mercado</th><th>Probabilidad</th><th>Cuota justa</th><th>Cuota casa</th></tr></thead><tbody>
     ${K.et?`<tr><td>Hay alargue</td><td class="num">${pct(P.pET)}</td><td class="num">${fo(P.pET)}</td><td>${inp('et',P.pET)}</td></tr>`:''}
-    <tr><td>Hay penales</td><td class="num">${pct(P.pPen)}</td><td class="num">${fo(P.pPen)}</td><td>${inp('pen',P.pPen)}</td></tr></tbody></table></div>
+    ${K.tie==='seed'?`<tr><td>Llave igualada</td><td class="num">${pct(P.seed)}</td><td class="num">${fo(P.seed)}</td><td></td></tr>`:`<tr><td>Hay penales</td><td class="num">${pct(P.pPen)}</td><td class="num">${fo(P.pPen)}</td><td>${inp('pen',P.pPen)}</td></tr>`}</tbody></table></div>
     <div class="controls"><label>Si empatan<select data-koset="et"><option value="1"${K.et?' selected':''}>Alargue y penales</option><option value="0"${K.et?'':' selected'}>Directo a penales</option></select></label>
       <label>Cancha<select data-koset="neutral"><option value="0"${K.neutral?'':' selected'}>Local y visita</option><option value="1"${K.neutral?' selected':''}>Neutral</option></select></label>
       ${K.ov&&(K.ov.et!=null||K.ov.neutral!=null)?'<button class="btn" data-koset="reset">Volver a la regla del torneo</button>':''}</div>
@@ -1657,9 +1694,53 @@ function blockNL(R){
 
 /* ===================== Render: barra lateral ===================== */
 function renderLeagues(){
+  renderViewMode();
+  if(S.mode==='dia'){renderDayStrip();return}
+  document.getElementById('leagues').className='leagues';
   document.getElementById('leagues').innerHTML=LEAGUES.map(l=>`<button role="tab" aria-selected="${l.id===S.league}" data-league="${l.id}">${esc(l.name)}</button>`).join('');
 }
+function fxRow(D,f,SC,lg){
+  const lu=f.lu&&(f.lu[f.h.id]||f.lu[f.a.id]);
+  return`<button class="fx" data-fx="${f.id}" data-lg="${lg}" aria-current="${S.sel===f.id&&S.league===lg}">
+      <time>${fmtTime(f.ts*1000)}</time>
+      <span class="teams">
+        <span><img src="${logo(f.h.id)}" alt="" loading="lazy">${esc(f.h.name)}</span>
+        <span><img src="${logo(f.a.id)}" alt="" loading="lazy">${esc(f.a.name)}</span>
+        ${D.single&&f.comp?`<small>${esc(f.comp)}</small>`:''}
+        ${(isCupFx(D,f)||f.ko)&&!(D.nt&&nlInfo(f.grp))?`<small>${esc(fxCompLabel(D,f))}</small>`:D.nt&&f.grp?`<small>${esc(nlShort(f.grp))}${f.r?' · Fecha '+f.r:''}</small>`:D.round2&&f.r?`<small>${esc(D.roundWord||'Jornada')} ${f.r}${f.r===D.round?' (pendiente)':''}</small>`:''}
+        ${lu?`<small>${lu.conf==='confirmed'?'Alineaciones confirmadas':'Alineaciones probables'}</small>`:''}
+        ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.avg?` <b class="refchip">${fmt2(f.ref.avg)}</b>`:''}</small>`:''}
+        ${(f.arch||f.fin)?(()=>{const r=realFor(f);return`<small><span class="chip mid">${r?`Jugado ${r.gh}–${r.ga}`:'Comenzado'}: ${f.arch?'proyección previa':'proyección reconstruida'}</span></small>`})():(f.ts*1000<Date.now()?'<small>Ya comenzó</small>':'')}
+        ${SC&&SC[f.id]&&SC[f.id].score>=12?`<small><span class="chip ${SC[f.id].level.c}">${SC[f.id].level.t} importar cuotas</span></small>`:''}
+        ${loadOdds(f.id)?'<small>Cuotas importadas</small>':''}
+      </span></button>`;
+}
+const dayKey=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts));
+function allFx(){const out=[];LEAGUES.forEach((l,li)=>{const D=loadDSc(l.id);if(!D)return;D.fixtures.forEach(f=>out.push({lg:l.id,li,D,f,k:dayKey(f.ts*1000)}))});return out}
+function grpOf(x){const D=x.D,f=x.f,L=LEAGUES[x.li];
+  const comp=f.comp?(D.nt&&nlInfo(f.grp)?'Nations League':compShort(f)):(LEAGUE_LN[x.lg]||D.leagueName||L.name);
+  const where=LEAGUE_LN[x.lg]?L.name:D.nt?'Selecciones':x.lg==='custom'?'':'Internacional';return{comp,where}}
+function renderDayStrip(){
+  const A=allFx(),cnt={};A.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);
+  const today=dayKey(Date.now()),days=Object.keys(cnt).sort();
+  if(!S.dayk||!cnt[S.dayk])S.dayk=cnt[today]?today:(days.find(d=>d>=today)||days[days.length-1]||today);
+  const lab=k=>{const d=new Date(k+'T12:00:00');const t=new Date(today+'T12:00:00'),dd=Math.round((d-t)/864e5);
+    const w=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][d.getDay()];return[dd===0?'Hoy':dd===1?'Mañana':dd===-1?'Ayer':w,k.slice(8,10)+'/'+k.slice(5,7)]};
+  document.getElementById('leagues').className='daystrip';
+  document.getElementById('leagues').innerHTML=days.length?days.map(k=>{const[a,b]=lab(k);return`<button role="tab" data-dayk="${k}" aria-selected="${k===S.dayk}"><b>${a}</b>${b} <small>${cnt[k]}</small></button>`}).join(''):'<p class="foot">Todavía no importas partidos.</p>';
+}
+function renderSideDay(){
+  const info=document.getElementById('dsinfo'),box=document.getElementById('fixtures');
+  const A=allFx().filter(x=>x.k===S.dayk),G={};
+  A.forEach(x=>{const g=grpOf(x),key=x.li+'|'+g.comp;(G[key]=G[key]||{g,li:x.li,list:[]}).list.push(x)});
+  const groups=Object.values(G).sort((a,b)=>a.li-b.li||a.g.comp.localeCompare(b.g.comp));
+  info.innerHTML=A.length?`<b>${esc(fmtDay(new Date(S.dayk+'T12:00:00').getTime()))}</b>: ${A.length} ${A.length===1?'partido':'partidos'} en ${groups.length} ${groups.length===1?'competición':'competiciones'}, de las ligas que importaste. Toca un partido para ver su análisis.`:'';
+  box.innerHTML=groups.map(gr=>`<div class="compgrp"><span>${esc(gr.g.comp)} <small>${esc(gr.g.where)}</small></span><small>${gr.list.length} ${gr.list.length===1?'partido':'partidos'}</small></div>`+
+    gr.list.sort((a,b)=>a.f.ts-b.f.ts).map(x=>fxRow(x.D,x.f,null,x.lg)).join('')).join('')||'<p class="foot">No hay partidos importados para este día.</p>';
+}
+function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="pais" aria-pressed="${S.mode!=='dia'}">Por país</button><button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button>`}
 function renderSide(){
+  if(S.mode==='dia'){renderSideDay();return}
   const D=S.D,info=document.getElementById('dsinfo'),box=document.getElementById('fixtures');
   if(!D){info.innerHTML='';box.innerHTML='<p class="foot">Todavía no importas datos de esta liga.</p>';return}
   const age=(Date.now()-D.ts)/3600e3;
@@ -1676,19 +1757,8 @@ function renderSide(){
     const d=fmtDay(f.ts*1000);if(d!==day){
       const k=S.league+'|'+d,col=CD.has(k)&&!groups[d].some(x=>x.id===S.sel);
       html+=`${day?'</div>':''}<button class="day" data-day="${esc(k)}" aria-expanded="${!col}"><span>${esc(d)}</span><small>${groups[d].length} ${groups[d].length===1?'partido':'partidos'}</small></button><div class="daylist"${col?' hidden':''}>`;day=d}
-    const lu=f.lu&&(f.lu[f.h.id]||f.lu[f.a.id]);
-    html+=`<button class="fx" data-fx="${f.id}" aria-current="${S.sel===f.id}">
-      <time>${fmtTime(f.ts*1000)}</time>
-      <span class="teams">
-        <span><img src="${logo(f.h.id)}" alt="" loading="lazy">${esc(f.h.name)}</span>
-        <span><img src="${logo(f.a.id)}" alt="" loading="lazy">${esc(f.a.name)}</span>
-        ${D.single&&f.comp?`<small>${esc(f.comp)}</small>`:''}
-        ${(isCupFx(D,f)||f.ko)&&!(D.nt&&nlInfo(f.grp))?`<small>${esc(fxCompLabel(D,f))}</small>`:D.nt&&f.grp?`<small>${esc(nlShort(f.grp))}${f.r?' · Fecha '+f.r:''}</small>`:D.round2&&f.r?`<small>${esc(D.roundWord||'Jornada')} ${f.r}${f.r===D.round?' (pendiente)':''}</small>`:''}
-        ${lu?`<small>${lu.conf==='confirmed'?'Alineaciones confirmadas':'Alineaciones probables'}</small>`:''}
-        ${(f.arch||f.fin)?(()=>{const r=realFor(f);return`<small><span class="chip mid">${r?`Jugado ${r.gh}–${r.ga}`:'Comenzado'}: ${f.arch?'proyección previa':'proyección reconstruida'}</span></small>`})():(f.ts*1000<Date.now()?'<small>Ya comenzó</small>':'')}
-        ${SC[f.id]&&SC[f.id].score>=12?`<small><span class="chip ${SC[f.id].level.c}">${SC[f.id].level.t} importar cuotas</span></small>`:''}
-        ${loadOdds(f.id)?'<small>Cuotas importadas</small>':''}
-      </span></button>`;
+    html+=fxRow(D,f,SC,S.league);
+
   });
   if(day)html+='</div>';
   box.innerHTML=html;
@@ -1718,6 +1788,7 @@ function renderAnalysisInner(){
   if(natT&&R.src!=='mercado')notes.push('Partido de selecciones: la app no tiene un rating de fuerza para selecciones, así que compara a ambos equipos solo por sus últimos partidos, que se jugaron contra rivales de nivel muy distinto. Importa las cuotas de resultado (1X2) y de más/menos goles para anclar la fuerza al mercado; es lo más fiable en este tipo de partidos.');
   else if(R.src==='liga')notes.push(loadElo()?'Fuerza estimada por nivel de liga: no se encontró el Elo de alguno de los equipos (puedes asignarlo abajo). Incluye las cuotas de resultado y goles para anclarla al mercado.':'Fuerza estimada por nivel de liga: menos precisa. Importa los ratings Elo desde clubelo.com, o incluye las cuotas de resultado y goles para anclarla al mercado.');
   nearNotes(D,fx).forEach(n=>notes.push(n));
+  if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(fx.ref.avg)} tarjetas por partido${fx.ref.career?' en toda su carrera':''}${fx.ref.g?` (${fx.ref.g} partidos dirigidos)`:''}; en estos datos se ven ${fmt2(R.refLA)} amarillas por partido. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': es un árbitro que saca más de lo normal':R.refF<.97?': es un árbitro que saca menos de lo normal':''}. El ajuste es parcial porque los equipos también influyen.`);
   if(R.fem)notes.push(R.src==='mercado'?'Partido femenino: los ratings Elo y los niveles de liga son de equipos masculinos, así que no se usan; la fuerza de los equipos sale de las cuotas que importaste.':'Partido femenino: los ratings Elo y los niveles de liga son de equipos masculinos, así que no se usan. La fuerza sale solo de los últimos partidos de cada equipo, que pueden ser contra rivales de nivel muy distinto. Importa las cuotas 1X2 y de goles para anclarla al mercado antes de confiar en estas probabilidades.');
   if(D.nt){
     if(R.sqH&&R.sqA)notes.push(`Fuerza por plantel: promedio del Elo de club de los ${R.sqH.xi||R.sqA.xi?'titulares de la alineación':'11 jugadores con más minutos'}. ${fx.h.name} ${Math.round(R.sqH.elo)} (${R.sqH.ce} de ${R.sqH.n} jugadores con Elo de ClubElo), ${fx.a.name} ${Math.round(R.sqA.elo)} (${R.sqA.ce} de ${R.sqA.n}).${R.sqH.ce<R.sqH.n||R.sqA.ce<R.sqA.n?` Los clubes sin Elo se estiman por el nivel de su liga${loadElo()?'':' (importa los ratings desde clubelo.com para afinarlo)'}.`:''} En cancha neutral daría ${pct(R.nSplit.We)} de "ganar o empatar a medias" para ${fx.h.name}. Se combina 65% con este rating y 35% con los goles esperados de sus últimos partidos.${R.src==='mercado'?' Como importaste cuotas, los goles quedan anclados al mercado.':''}`);
@@ -1747,7 +1818,7 @@ function renderAnalysisInner(){
   const maxN=D.N||8;
   panel.innerHTML=`
   <div class="match">
-    <div class="when">${esc(fmtDay(fx.ts*1000))}, ${fmtTime(fx.ts*1000)} (hora de Chile). ${esc(D.single&&!fx.comp?roundName(D):fxCompLabel(D,fx))}</div>
+    <div class="when">${esc(fmtDay(fx.ts*1000))}, ${fmtTime(fx.ts*1000)} (hora de Chile). ${esc(D.single&&!fx.comp?roundName(D):fxCompLabel(D,fx))}${fx.ref?` · Árbitro: ${esc(fx.ref.n)}${fx.ref.avg?` <span class="refchip" title="Tarjetas por partido">${fmt2(fx.ref.avg)}</span>`:''}`:''}</div>
     <div class="vs">
       <div class="side-team"><img src="${logo(fx.h.id)}" alt=""><div><b>${esc(fx.h.name)}</b><small>Local${R.hForm?', '+esc(R.hForm):''}</small></div></div>
       <div class="xgline">${f1(R.lamH)} – ${f1(R.lamA)}<small>goles esperados</small>${R.real?`<span class="realscore">${R.real.gh} – ${R.real.ga}</span><small>goles reales</small>`:''}</div>
@@ -2146,13 +2217,19 @@ function importData(txt){
 }
 
 /* ===================== Eventos ===================== */
-document.getElementById('leagues').addEventListener('click',e=>{const b=e.target.closest('[data-league]');if(b)selectLeague(b.dataset.league)});
+document.getElementById('leagues').addEventListener('click',e=>{
+  const d=e.target.closest('[data-dayk]');if(d){S.dayk=d.dataset.dayk;renderLeagues();renderSide();return}
+  const b=e.target.closest('[data-league]');if(b)selectLeague(b.dataset.league)});
+document.getElementById('viewmode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;store.set('cj:mode',S.mode);
+  if(S.mode==='pais'){renderLeagues();renderSide();return}renderLeagues();renderSide()});
 document.getElementById('fixtures').addEventListener('click',e=>{
   const dh=e.target.closest('[data-day]');
   if(dh){const k=dh.dataset.day,C=new Set(store.get('cj:days')||[]),open=dh.getAttribute('aria-expanded')==='true';
     if(open)C.add(k);else C.delete(k);store.set('cj:days',[...C].slice(-60));
     dh.setAttribute('aria-expanded',String(!open));const l=dh.nextElementSibling;if(l)l.hidden=open;return}
-  const b=e.target.closest('[data-fx]');if(b)selectFixture(+b.dataset.fx)});
+  const b=e.target.closest('[data-fx]');if(!b)return;
+  const lg=b.dataset.lg;if(lg&&lg!==S.league){S.league=lg;S.D=loadDS(lg);if(S.D)S.N=Math.min(S.N,S.D.N||8)}
+  selectFixture(+b.dataset.fx)});
 document.getElementById('dsinfo').addEventListener('click',e=>{
   if(e.target.id==='btnScout'){S.view='scout';S.sel=null;S.result=null;renderSide();renderScout();return}
   if(e.target.id!=='btnRoundDream')return;
@@ -2347,6 +2424,7 @@ document.getElementById('panel').addEventListener('click',e=>{
 document.getElementById('panel').addEventListener('keydown',e=>{const h=e.target.closest('section.block>h2');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSec(h.parentElement)}});
 
 /* ===================== Inicio ===================== */
+S.mode=store.get('cj:mode')==='dia'?'dia':'pais';S.dayk=null;
 const firstWithData=LEAGUES.find(l=>loadDS(l.id));
 selectLeague(firstWithData?firstWithData.id:'bundesliga');
 </script>

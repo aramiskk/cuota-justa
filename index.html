@@ -261,12 +261,47 @@ body:not(.detail) .panel,body:not(.detail) .backbar{display:none}
   .fx .vs{display:none}
   .fx .teams small{text-align:left}
 }
+
+body.acc .panel{display:block}
+body.acc .backbar{display:none}
+body.acc .side{padding-bottom:0}
+.tasecs{display:flex;flex-wrap:wrap;gap:.4rem;margin:.2rem 0 .8rem}
+.tasecs button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:.4rem .9rem;font-weight:600}
+.tasecs button[aria-selected=true]{background:var(--sel);color:var(--sel-ink);border-color:var(--sel)}
+details.tacard{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:.6rem;overflow:hidden}
+details.tacard>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem;padding:.7rem .9rem}
+details.tacard>summary::-webkit-details-marker{display:none}
+details.tacard>summary::after{content:"";margin-left:auto;width:.5rem;height:.5rem;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+details.tacard:not([open])>summary::after{transform:rotate(-45deg)}
+details.tacard>summary small{flex-basis:100%;color:var(--muted)}
+details.tacard .picks{margin:0;padding:.2rem .9rem .7rem;border-top:1px solid var(--line)}
+@media (min-width:900px){
+  body.detail .layout{display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-areas:"side back" "side panel";column-gap:1.25rem;max-width:1440px;align-items:start}
+  body.detail .side{display:block;grid-area:side;position:sticky;top:var(--toph,60px);max-height:calc(100vh - var(--toph,60px));overflow-y:auto;padding:.5rem .25rem 1rem 0}
+  body.detail .backbar{grid-area:back}
+  body.detail .panel{grid-area:panel;min-width:0}
+  body.detail .navstick{top:0}
+  body.detail .viewmode{display:none}
+  body.detail .dsinfo{display:none}
+  body.detail .fx{grid-template-columns:3.4rem minmax(0,1fr);padding:.55rem .6rem;gap:.15rem .6rem}
+  body.detail .fx .go,body.detail .fx .vs{display:none}
+  body.detail .fx .teams{grid-template-columns:1fr}
+  body.detail .fx .teams>span:nth-child(1){justify-content:flex-start;flex-direction:row;text-align:left}
+  body.detail .fx .teams>span:nth-child(2){grid-column:1}
+  body.detail .fx .teams small{text-align:left}
+  body.detail .compgrp{padding:.5rem .6rem;font-size:.9rem}
+  body.detail .day{font-size:1.05rem;margin:.8rem 0 .35rem}
+}
+
+.leagues:empty,.daystrip:empty{display:none}
+body.acc .navstick{margin-bottom:0;padding-bottom:0}
+#teamall .day::after{display:none}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="brand"><img src="data:image/png;base64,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" alt=""><h1>Cuota justa</h1><span>Proyecciones de partido y de jugadores</span></div>
-  <div class="topright"><button class="btn" id="btnTeamAll">Acciones de equipo</button><button class="btn" id="btnCalib">Calibración</button><button class="btn primary" id="btnImport">Importar jornada</button><button class="btn" id="btnHelp">Instalar extractor</button><button class="btn" id="btnTheme" type="button" title="Tema de colores">Tema: auto</button></div>
+  <div class="topright"><button class="btn" id="btnTeamAll" hidden>Acciones</button><button class="btn" id="btnCalib">Calibración</button><button class="btn primary" id="btnImport">Importar jornada</button><button class="btn" id="btnHelp">Instalar extractor</button><button class="btn" id="btnTheme" type="button" title="Tema de colores">Tema: auto</button></div>
 </header>
 <main class="layout">
   <aside class="side">
@@ -308,7 +343,7 @@ body:not(.detail) .panel,body:not(.detail) .backbar{display:none}
 </dialog>
 
 <script type="text/plain" id="xsrc">async function cjExtract(test){
-  var LG={bundesliga:{n:'Alemania',ln:'Bundesliga',ut:35,refs:[2673,2672],r:'Jornada',cups:[217],ut2:44},laliga:{n:'España',ln:'LaLiga',ut:8,refs:[2829,2817],r:'Jornada',cups:[329],ut2:54},premier:{n:'Inglaterra',ln:'Premier League',ut:17,refs:[42,17],r:'Jornada',cups:[19,21],ut2:18},ligue1:{n:'Francia',ln:'Ligue 1',ut:34,refs:[1644,1649],r:'Jornada',cups:[335],ut2:182},seriea:{n:'Italia',ln:'Serie A',ut:23,refs:[2687,2692,2697,2714],r:'Jornada',cups:[328],ut2:53},argentina:{n:'Argentina',ln:'Liga Profesional',ut:155,refs:[3211,3202],r:'Fecha',cups:[1024],playoffs:1,cat:'Argentina',ut2:703},brasileirao:{n:'Brasil',ln:'Brasileirão',ut:325,refs:[5981,1963],r:'Fecha',cups:[373],ut2:390},eredivisie:{n:'Países Bajos',ln:'Eredivisie',ut:37,r:'Jornada',cups:[330],ut2:131},superlig:{n:'Turquía',ln:'Süper Lig',ut:52,r:'Jornada',cups:[96],ut2:98},ligamx:{n:'México',ln:'Liga MX',ut:11621,r:'Jornada',cups:[],playoffs:1},ucl:{n:'Champions League',ut:7,r:'Fecha',euro:1,bd:9},uel:{n:'Europa League',ut:679,r:'Fecha',euro:1,bd:9},uecl:{n:'Conference League',ut:17015,r:'Fecha',euro:1,bd:9},libertadores:{n:'Libertadores',ut:384,r:'Fecha',euro:1,bd:18},sudamericana:{n:'Sudamericana',ut:480,r:'Fecha',euro:1,bd:18},unl:{n:'Nations League',ut:10783,refs:[],r:'Fecha',euro:1,nt:1},afcon:{n:'Copa Africana de Naciones',ut:1848,uts:[1848,270],r:'Fecha',euro:1,nt:1,bd:12}};
+  var LG={bundesliga:{n:'Alemania',ln:'Bundesliga',ut:35,refs:[2673,2672],r:'Jornada',cups:[217],ut2:44},laliga:{n:'España',ln:'LaLiga',ut:8,refs:[2829,2817],r:'Jornada',cups:[329],ut2:54},premier:{n:'Inglaterra',ln:'Premier League',ut:17,refs:[42,17],r:'Jornada',cups:[19,21],ut2:18},ligue1:{n:'Francia',ln:'Ligue 1',ut:34,refs:[1644,1649],r:'Jornada',cups:[335],ut2:182},seriea:{n:'Italia',ln:'Serie A',ut:23,refs:[2687,2692,2697,2714],r:'Jornada',cups:[328],ut2:53},argentina:{n:'Argentina',ln:'Liga Profesional',ut:155,refs:[3211,3202],r:'Fecha',cups:[1024],playoffs:1,cat:'Argentina',ut2:703},brasileirao:{n:'Brasil',ln:'Brasileirão',ut:325,refs:[5981,1963],r:'Fecha',cups:[373],ut2:390},eredivisie:{n:'Países Bajos',ln:'Eredivisie',ut:37,r:'Jornada',cups:[330],ut2:131},superlig:{n:'Turquía',ln:'Süper Lig',ut:52,r:'Jornada',cups:[96],ut2:98},ligamx:{n:'México',ln:'Liga MX',ut:11621,r:'Jornada',cups:[],playoffs:1},ucl:{n:'Champions',ut:7,r:'Fecha',euro:1,bd:9},uel:{n:'Europa League',ut:679,r:'Fecha',euro:1,bd:9},uecl:{n:'Conference League',ut:17015,r:'Fecha',euro:1,bd:9},libertadores:{n:'Libertadores',ut:384,r:'Fecha',euro:1,bd:18},sudamericana:{n:'Sudamericana',ut:480,r:'Fecha',euro:1,bd:18},unl:{n:'Nations League',ut:10783,refs:[],r:'Fecha',euro:1,nt:1},afcon:{n:'Copa Africana de Naciones',ut:1848,uts:[1848,270],r:'Fecha',euro:1,nt:1,bd:12}};
   var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
   var missing=0;
   var utOf=function(x){var e=x.events||{};return(x.unique_tournaments&&x.unique_tournaments.id)||e.uniqueTournamentId||(x.tournaments&&x.tournaments.uniqueTournamentId)};
@@ -417,6 +452,7 @@ body:not(.detail) .panel,body:not(.detail) .backbar{display:none}
     if(!ev&&!L.cups)throw new Error('No encontré la temporada actual de '+L.n+'. Puede que los equipos de referencia ya no participen; avísame para actualizarlos.');
     if(!season)season={seasonId:null,seasonName:''};
     var T=ev?await J('/api/tournament/'+ev.tournaments.internalId+'/'+season.seasonId+'/events'):{data:[]};
+    var STD=ev?await J('/api/tournament/'+ev.tournaments.internalId+'/'+season.seasonId+'/standing',true):null;
     var ups=((T&&T.data)||[]).filter(function(x){return x.events.status==='notstarted'});
     if(!ups.length&&!L.cups)throw new Error(L.n+' no tiene partidos próximos publicados.');
     var round=null,sel=[null],fx=[];
@@ -569,6 +605,8 @@ body:not(.detail) .panel,body:not(.detail) .backbar{display:none}
     }
     var out={v:1,src:'statshub',league:key,leagueName:L.n,season:season.seasonName,seasonId:season.seasonId,round:round,round2:sel[1]||null,roundWord:L.r,ts:Date.now(),N:N,missing:missing,euro:EURO?1:0,ut:L.ut,
       fixtures:fx.sort(function(a,b){return a.ts-b.ts}),teams:{},single:key==='custom'?1:0,nt:NT?1:0};
+    if(typeof STD!=='undefined'&&STD&&STD.data&&STD.data.length){var tb=STD.data.filter(function(z){return z&&z.teamId!=null});var seenT={};
+      out.table=tb.filter(function(z){if(seenT[z.teamId])return false;seenT[z.teamId]=1;return true}).map(function(z){return{t:z.teamId,n:z.teamName,pos:z.position,mp:z.matchesPlayed,pts:z.points,gf:z.goalsFor,ga:z.goalsAgainst}});out.tableTs=Date.now()}
     Object.keys(teams).forEach(function(k){
       var id=+k,t=teams[k],ms=per[k]||[];
       var f1=fx.find(function(f){return f.h.id===id}),f2=fx.find(function(f){return f.a.id===id});
@@ -1561,6 +1599,76 @@ function realFor(fx){
   return{gh:home?m0.gf:m0.ga,ga:home?m0.ga:m0.gf,shH:H.sh,shA:A.sh,sotH:H.sot,sotA:A.sot,corH:H.cor,corA:A.cor,ycH:H.yc,ycA:A.yc,svH:H.sv,svA:A.sv,possH:H.poss,possA:A.poss,pl};
 }
 
+/* ===================== Tabla: qué se juega cada equipo =====================
+   Zonas aproximadas de 2026-27 (pueden moverse por los campeones de copa). Posiciones negativas = contadas desde abajo. */
+const ZONES={
+  premier:[['tit','Título',1,1],['ucl','Champions',1,4],['eur','Europa o Conference',5,6],['rel','Descenso',-3,-1]],
+  laliga:[['tit','Título',1,1],['ucl','Champions',1,4],['eur','Europa o Conference',5,6],['rel','Descenso',-3,-1]],
+  seriea:[['tit','Título',1,1],['ucl','Champions',1,4],['eur','Europa o Conference',5,6],['rel','Descenso',-3,-1]],
+  bundesliga:[['tit','Título',1,1],['ucl','Champions',1,4],['eur','Europa o Conference',5,6],['po','Repechaje de descenso',-3,-3],['rel','Descenso directo',-2,-1]],
+  ligue1:[['tit','Título',1,1],['ucl','Champions',1,4],['eur','Europa o Conference',5,6],['po','Repechaje de descenso',-3,-3],['rel','Descenso directo',-2,-1]],
+  eredivisie:[['tit','Título',1,1],['ucl','Champions',1,2],['po','Repechaje de descenso',-3,-3],['rel','Descenso directo',-2,-1]],
+  superlig:[['tit','Título',1,1],['ucl','Champions',1,2],['eur','Europa o Conference',3,4],['rel','Descenso',-3,-1]],
+  brasileirao:[['tit','Título',1,1],['lib','Libertadores',1,6],['sud','Sudamericana',7,12],['rel','Descenso',-4,-1]]
+};
+const STK_START=.5,STK_SHOW=.7,STK_SWING=.15;
+function stakeSim(D){
+  if(!D||!ZONES[D.league]||!D.table||D.table.length<10)return null;
+  S.stk=S.stk||{};const key=D.ts+'|'+(D.tableTs||0);if(S.stk[D.league]&&S.stk[D.league].key===key)return S.stk[D.league].res;
+  const T=D.table.slice().sort((a,b)=>a.pos-b.pos),n=T.length,R=2*(n-1),avgMP=T.reduce((s,z)=>s+z.mp,0)/n,frac=avgMP/R;
+  let res={frac,R,round:Math.round(avgMP),n,T,early:frac<STK_START,fx:{},base:{}};
+  if(!res.early){
+    const idx=new Map(T.map((z,i)=>[z.t,i])),G=T.reduce((s,z)=>s+z.gf,0)/Math.max(1,T.reduce((s,z)=>s+z.mp,0));
+    const at=T.map(z=>(z.gf+G*6)/(z.mp+6)/G),df=T.map(z=>(z.ga+G*6)/(z.mp+6)/G);
+    const used=new Set(),FX=D.fixtures.filter(f=>!f.fin&&!f.arch&&!f.cut&&idx.has(f.h.id)&&idx.has(f.a.id)).sort((a,b)=>a.ts-b.ts).filter(f=>{if(used.has(f.h.id)||used.has(f.a.id))return false;used.add(f.h.id);used.add(f.a.id);return true});
+    const Z=ZONES[D.league].map(([k,lab,a,b])=>({k,lab,a:a<0?n+a+1:a,b:b<0?n+b+1:b}));
+    const N=5000,rng=mulberry32(97531),tally={},btally=T.map(()=>Z.map(()=>0));
+    FX.forEach(f=>{tally[f.id]={h:[0,1,2].map(()=>({n:0,z:Z.map(()=>0)})),a:[0,1,2].map(()=>({n:0,z:Z.map(()=>0)}))}});
+    for(let s=0;s<N;s++){
+      const pts=T.map(z=>z.pts),gd=T.map(z=>z.gf-z.ga),rc={};
+      FX.forEach(f=>{const i=idx.get(f.h.id),j=idx.get(f.a.id),x=poisS(G*at[i]*df[j]*1.08,rng),y=poisS(G*at[j]*df[i]*.93,rng);
+        gd[i]+=x-y;gd[j]+=y-x;if(x>y)pts[i]+=3;else if(x<y)pts[j]+=3;else{pts[i]++;pts[j]++}rc[f.id]=x>y?0:x===y?1:2});
+      for(let i=0;i<n;i++){let left=R-T[i].mp-(used.has(T[i].t)?1:0);
+        while(left-->0){let j=Math.floor(rng()*(n-1));if(j>=i)j++;const home=rng()<.5,x=poisS(G*at[i]*df[j]*(home?1.08:.93),rng),y=poisS(G*at[j]*df[i]*(home?.93:1.08),rng);gd[i]+=x-y;if(x>y)pts[i]+=3;else if(x===y)pts[i]++}}
+      const ord=T.map((z,i)=>i).sort((a,b)=>pts[b]-pts[a]||gd[b]-gd[a]||rng()-.5),pos=new Array(n);ord.forEach((i,k)=>pos[i]=k+1);
+      for(let i=0;i<n;i++)Z.forEach((z,zi)=>{if(pos[i]>=z.a&&pos[i]<=z.b)btally[i][zi]++});
+      FX.forEach(f=>{const t=tally[f.id],c=rc[f.id];[['h',f.h.id,c===0?0:c===1?1:2],['a',f.a.id,c===2?0:c===1?1:2]].forEach(([s2,id,r])=>{const i=idx.get(id),o=t[s2][r];o.n++;Z.forEach((z,zi)=>{if(pos[i]>=z.a&&pos[i]<=z.b)o.z[zi]++})})});
+    }
+    res.Z=Z;T.forEach((z,i)=>res.base[z.t]=btally[i].map(c=>c/N));
+    FX.forEach(f=>{const t=tally[f.id],cv=o=>o.n?o.z.map(c=>c/o.n):null;res.fx[f.id]={h:{W:cv(t.h[0]),D:cv(t.h[1]),L:cv(t.h[2])},a:{W:cv(t.a[0]),D:cv(t.a[1]),L:cv(t.a[2])}}});
+  }
+  S.stk[D.league]={key,res};return res;
+}
+/* Avisos de un partido: zonas donde el resultado cambia la probabilidad */
+function stakeInfo(D,fx){
+  const st=stakeSim(D);if(!st)return null;
+  if(st.early)return{early:true,st};
+  const F=st.fx[fx.id];if(!F)return null;const out=[];
+  [['h',fx.h],['a',fx.a]].forEach(([k,t])=>{const z=st.T.find(r=>r.t===t.id),b=st.base[t.id],P=F[k];if(!z||!b||!P.W||!P.L)return;
+    const items=st.Z.map((Zz,zi)=>({lab:Zz.lab,k:Zz.k,b:b[zi],W:P.W[zi],D:P.D?P.D[zi]:null,L:P.L[zi],sw:Math.abs(P.W[zi]-P.L[zi])})).filter(x=>x.sw>=.08&&!(x.k==='tit'&&x.b<.02));
+    const dead=st.frac>=.8&&st.Z.every((Zz,zi)=>b[zi]<.01||b[zi]>.99);
+    out.push({name:t.name,pos:z.pos,pts:z.pts,items:items.sort((a,b2)=>b2.sw-a.sw).slice(0,2),dead})});
+  const show=st.frac>=STK_SHOW||out.some(o=>o.items.some(x=>x.sw>=STK_SWING));
+  return{st,out,show,maxSw:Math.max(0,...out.flatMap(o=>o.items.map(x=>x.sw)))};
+}
+function stakeNotes(D,fx){
+  const I=stakeInfo(D,fx);if(!I)return[];
+  if(I.early)return[`Tabla: fecha ${I.st.round} de ${I.st.R}. Todavía es pronto para que la posición en la tabla influya en el partido: en la Premier, la tabla a la fecha 10 acierta el 77% de las posiciones finales y a la 20 el 87%, y los efectos de "jugarse algo" o "no jugarse nada" aparecen en las últimas fechas.`];
+  if(!I.show)return[];
+  const lines=I.out.map(o=>{
+    if(o.dead)return`${o.name} (${o.pos}º, ${o.pts} pts) ya no se juega nada en la tabla: en la Premier, los equipos en esa situación sumaron 13% menos puntos y tuvieron partidos con más goles a favor y en contra.`;
+    if(!o.items.length)return`${o.name} (${o.pos}º, ${o.pts} pts): este resultado casi no cambia su posición final.`;
+    return`${o.name} (${o.pos}º, ${o.pts} pts): `+o.items.map(x=>`${x.lab}: ${pct(x.b)} hoy; si gana ${pct(x.W)}, si empata ${pct(x.D)}, si pierde ${pct(x.L)}`).join('. ')+'.'});
+  return[`Tabla, fecha ${I.st.round} de ${I.st.R}: ${lines.join(' ')} Probabilidades de terminar en cada zona, simulando 5.000 veces lo que queda de la temporada (zonas aproximadas).`];
+}
+function stakeChip(D,fx){
+  if(!D||!ZONES[D.league]||!D.table)return'';
+  const n=D.table.length,R=2*(n-1),avg=D.table.reduce((s,z)=>s+z.mp,0)/n;if(avg/R<STK_START)return'';
+  const I=stakeInfo(D,fx);if(!I||!I.show)return'';
+  const labs=[...new Set(I.out.flatMap(o=>o.items.filter(x=>x.sw>=.1).map(x=>x.k==='rel'||x.k==='po'?'descenso':x.k==='tit'?'título':'copas internacionales')))];
+  return labs.length?`<small><span class="chip lo">En juego: ${labs.join(', ')}</span></small>`:I.out.every(o=>o.dead)?'<small><span class="chip mid">Ninguno se juega nada</span></small>':I.out.some(o=>o.dead)?'<small><span class="chip mid">Uno ya no se juega nada</span></small>':'';
+}
+
 /* ===================== Eliminación directa ===================== */
 function isCupFx(D,fx){return!!(fx&&fx.cut&&D&&D.ut&&fx.cut!==D.ut)||/Playoff/i.test((fx&&fx.comp)||'')}
 function compShort(fx){const c=String(fx.comp||'');if(/Liga MX/i.test(c)&&/Playoff/i.test(c))return'Liguilla Liga MX';if(/Clausura Playoffs/i.test(c))return'Playoffs del Clausura';if(/Apertura Playoffs/i.test(c))return'Playoffs del Apertura';
@@ -1783,6 +1891,7 @@ function blockNL(R){
 /* ===================== Render: barra lateral ===================== */
 function renderLeagues(){
   renderViewMode();
+  if(S.mode==='acc'){document.getElementById('leagues').className='leagues';document.getElementById('leagues').innerHTML='';return}
   if(S.mode==='dia'){renderDayStrip();return}
   document.getElementById('leagues').className='leagues';
   document.getElementById('leagues').innerHTML=LEAGUES.map(l=>`<button role="tab" aria-selected="${l.id===S.league}" data-league="${l.id}">${esc(l.name)}</button>`).join('');
@@ -1802,6 +1911,7 @@ function fxRow(D,f,SC,lg){
         ${(f.arch||f.fin)?(()=>{const r=realFor(f);return`<small><span class="chip mid">${r?`Jugado ${r.gh}–${r.ga}`:'Comenzado'}: ${f.arch?'proyección previa':'proyección reconstruida'}</span></small>`})():(f.ts*1000<Date.now()?'<small>Ya comenzó</small>':'')}
         ${SC&&SC[f.id]&&SC[f.id].score>=12?`<small><span class="chip ${SC[f.id].level.c}">${SC[f.id].level.t} importar cuotas</span></small>`:''}
         ${loadOdds(f.id)?'<small>Cuotas importadas</small>':''}
+        ${!f.fin&&!f.arch?(()=>{try{return stakeChip(D,f)}catch(e){return''}})():''}
       </span><span class="go">Ver análisis →</span></button>`;
 }
 const dayKey=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts));
@@ -1827,8 +1937,11 @@ function renderSideDay(){
   box.innerHTML=groups.map(gr=>`<div class="compcard"><div class="compgrp"><span>${esc(gr.g.comp)} <small>${esc(gr.g.where)}</small></span><small>${gr.list.length} ${gr.list.length===1?'partido':'partidos'}</small></div>`+
     gr.list.sort((a,b)=>a.f.ts-b.f.ts).map(x=>fxRow(x.D,x.f,null,x.lg)).join('')+'</div>').join('')||'<p class="foot">No hay partidos importados para este día.</p>';
 }
-function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button><button data-mode="pais" aria-pressed="${S.mode!=='dia'}">Por liga</button>`}
+function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button><button data-mode="pais" aria-pressed="${S.mode==='pais'}">Por liga</button><button data-mode="acc" aria-pressed="${S.mode==='acc'}">Acciones</button>`}
+function setMode(m){S.mode=m;if(m!=='acc')store.set('cj:mode',m);document.body.classList.toggle('acc',m==='acc');document.body.classList.remove('detail');S.view=m==='acc'?'teamall':'match';renderLeagues();renderSide();if(m==='acc')renderTeamAll();window.scrollTo({top:0})}
+function openFromAcc(lg,id){const D=loadDSc(lg),f=D&&D.fixtures.find(x=>x.id===id);if(!f)return;S.from='acc';S.mode='dia';S.dayk=dayKey(f.ts*1000);document.body.classList.remove('acc');S.league=lg;S.D=loadDS(lg);if(S.D)S.N=Math.min(S.N,S.D.N||8);renderLeagues();selectFixture(id)}
 function renderSide(){
+  if(S.mode==='acc'){document.getElementById('dsinfo').innerHTML='';document.getElementById('fixtures').innerHTML='';return}
   if(S.mode==='dia'){renderSideDay();return}
   const D=S.D,info=document.getElementById('dsinfo'),box=document.getElementById('fixtures');
   if(!D){info.innerHTML=`<span>Todavía no importas datos de ${esc((LEAGUES.find(l=>l.id===S.league)||{}).name||'esta liga')}.</span><button class="btn primary" type="button" onclick="document.getElementById('btnImport').click()">Importar</button><button class="btn" type="button" onclick="document.getElementById('btnHelp').click()">Instalar extractor</button>`;box.innerHTML='';return}
@@ -1877,6 +1990,7 @@ function renderAnalysisInner(){
   if(natT&&R.src!=='mercado')notes.push('Partido de selecciones: la app no tiene un rating de fuerza para selecciones, así que compara a ambos equipos solo por sus últimos partidos, que se jugaron contra rivales de nivel muy distinto. Importa las cuotas de resultado (1X2) y de más/menos goles para anclar la fuerza al mercado; es lo más fiable en este tipo de partidos.');
   else if(R.src==='liga')notes.push(loadElo()?'Fuerza estimada por nivel de liga: no se encontró el Elo de alguno de los equipos (puedes asignarlo abajo). Incluye las cuotas de resultado y goles para anclarla al mercado.':'Fuerza estimada por nivel de liga: menos precisa. Importa los ratings Elo desde clubelo.com, o incluye las cuotas de resultado y goles para anclarla al mercado.');
   nearNotes(D,fx).forEach(n=>notes.push(n));
+  if(!fx.arch&&!fx.fin)try{stakeNotes(D,fx).forEach(n=>notes.push(n))}catch(e){}
   if(R.refF)notes.push(`Árbitro: ${fx.ref.n}, ${fmt2(fx.ref.avg)} amarillas por partido esta temporada${fx.ref.lg?` en ${fx.ref.comp||'esta competición'}`:''} (${fx.ref.g} ${fx.ref.g===1?'partido':'partidos'}${fx.ref.last&&fx.ref.last.length?`; últimos: ${fx.ref.last.join(', ')}`:''}); los equipos de estos datos promedian ${fmt2(R.refLA)} amarillas por partido esta temporada. Las tarjetas proyectadas se multiplican por ${fmt2(R.refF)}${R.refF>1.03?': saca más amarillas de lo normal':R.refF<.97?': saca menos amarillas de lo normal':''}. El ajuste es parcial (más peso cuantos más partidos haya dirigido), porque los equipos también influyen.`);
   else if(fx.ref&&fx.ref.ys&&!fx.ref.g)notes.push(`Árbitro: ${fx.ref.n}, sin partidos dirigidos esta temporada en esta competición: las tarjetas no se ajustan por árbitro.`);
   else if(fx.ref&&(!fx.ref.ys||!fx.ref.lg))notes.push(`Árbitro: ${fx.ref.n}. Vuelve a extraer para calcular sus amarillas de esta temporada.`);
@@ -2154,41 +2268,54 @@ function genTeamAll(){
     const D=loadDS(L.id);if(!D){empty.push(L.name);return}
     if(now-D.ts>48*3600e3)stale.push(L.name);
     D.fixtures.filter(f=>!f.arch&&!f.fin&&f.ts*1000>now).forEach(fx=>{
-      try{const R=analyzeData(D,fx),ms=pickTeamMarkets(teamMarkets(R),min,S.tall.all);
-        if(ms.length)rows.push({L,fx,R,ms})}catch(e){}
+      try{const R=analyzeData(D,fx);rows.push({L,fx,R})}catch(e){}
     });
   });
   rows.sort((x,y)=>x.fx.ts-y.fx.ts);
   S.tall.res={rows,stale,empty,ts:now,min};
 }
+const PL_SEC={sh:{lab:'remates',lines:[1,2,3,4,5,6]},on:{lab:'remates al arco',lines:[1,2,3,4]},sv:{lab:'atajadas',lines:[1,2,3,4,5,6,7]}};
+const TA_SECS=[['team','Equipos'],['sh','Remates'],['on','Remates al arco'],['sv','Atajadas de arqueros']];
+function playerPicks(R,k,min,all){
+  const out=[];
+  [[R.hPl,R.fx.h.name],[R.aPl,R.fx.a.name]].forEach(([L,team])=>(L||[]).forEach(p=>{
+    if(p.noData||p.role!=='Titular')return;if(k==='sv'?!p.isGK:p.isGK)return;
+    const ok=PL_SEC[k].lines.map(l=>({l,p:p.prob(k,l)})).filter(x=>x.p>=min);if(!ok.length)return;
+    (all?ok:[ok[ok.length-1]]).forEach(x=>out.push({label:`${p.name} (${team}): más de ${String(x.l-.5).replace('.',',')} ${PL_SEC[k].lab}`,p:x.p,sub:p.roleLabel}))}));
+  return out.sort((a,b)=>b.p-a.p);
+}
 function renderTeamAll(){
-  const T=S.tall,panel=document.getElementById('panel');
+  const T=S.tall,panel=document.getElementById('panel'),sec=T.sec||'team';T.closed=T.closed||new Set();
   oddSeq=0;for(const k in oddReg)delete oddReg[k];
   const opt=(v,t)=>`<option value="${v}"${T.min===v?' selected':''}>${t}</option>`;
-  let body='';
+  let body='',nRows=0;
   if(!T.res)body='<p class="foot">Pulsa "Generar" para revisar todos los partidos que aún no comienzan en las ligas que tengas importadas.</p>';
   else{
     const R=T.res,src={mercado:'anclado al mercado',elo:'fuerza por Elo',liga:'fuerza por nivel de liga',modelo:'modelo',selecciones:'fuerza por plantel'};
     if(R.stale.length)body+=`<div class="msg note">Datos con más de 2 días: ${esc(R.stale.join(', '))}. Vuelve a extraer esas ligas para tener alineaciones y partidos al día.</div>`;
-    if(!R.rows.length)body+=`<p class="foot">Ningún partido por comenzar tiene acciones de equipo con ${Math.round(R.min*100)}% o más.</p>`;
     let day='';
-    R.rows.forEach(({L,fx,R:A,ms})=>{
+    R.rows.forEach(({L,fx,R:A})=>{
+      const ms=sec==='team'?pickTeamMarkets(teamMarkets(A),T.min,T.all).map(m=>({label:m.label,p:m.p,sub:TFAM[m.fam]})):playerPicks(A,sec,T.min,T.all);
+      if(!ms.length)return;nRows++;
       const d=fmtDay(fx.ts*1000);if(d!==day){body+=`<div class="day" style="cursor:default">${esc(d)}</div>`;day=d}
-      body+=`<div class="tacard"><div class="tahead"><span class="chip">${esc(L.name)}</span><time>${fmtTime(fx.ts*1000)}</time>
-        <button class="linkbtn" data-open="${L.id}|${fx.id}">${esc(fx.h.name)} vs ${esc(fx.a.name)}</button>
-        <small>Goles esperados ${f1(A.lamH)}–${f1(A.lamA)}, ${src[A.src]||A.src}${loadOdds(fx.id)?'':''}</small></div>
-        <ul class="picks">${ms.map(m=>`<li><div>${esc(m.label)}<small>${TFAM[m.fam]}</small></div>${oddBtn(`${fx.h.name} vs ${fx.a.name}: ${m.label}`,m.p,0)}</li>`).join('')}</ul></div>`;
+      const key=L.id+'|'+fx.id,open=!T.closed.has(key);
+      body+=`<details class="tacard" data-ta="${esc(key)}"${open?' open':''}><summary class="tahead"><span class="chip">${esc(L.name)}</span><time>${fmtTime(fx.ts*1000)}</time>
+        <b>${esc(fx.h.name)} vs ${esc(fx.a.name)}</b><small>${ms.length} ${ms.length===1?'acción':'acciones'} · goles esperados ${f1(A.lamH)}–${f1(A.lamA)}, ${src[A.src]||A.src}</small>
+        <button class="linkbtn" data-open="${esc(key)}" type="button">Ver análisis →</button></summary>
+        <ul class="picks">${ms.map(m=>`<li><div>${esc(m.label)}<small>${esc(m.sub||'')}</small></div>${oddBtn(`${fx.h.name} vs ${fx.a.name}: ${m.label}`,m.p,0)}</li>`).join('')}</ul></details>`;
     });
+    if(!nRows)body+=`<p class="foot">Ningún partido por comenzar tiene acciones en esta sección con ${Math.round(T.min*100)}% o más.</p>`;
     if(R.empty.length)body+=`<p class="foot">Ligas sin datos importados: ${esc(R.empty.join(', '))}.</p>`;
-    body+=`<p class="foot">Generado: ${fmtTime(R.ts)}, ${R.rows.length} partidos con al menos una acción sobre ${Math.round(R.min*100)}%. ${T.all?'':'De cada línea de goles, córners y tarjetas se muestra solo la más exigente que supera el mínimo (por ejemplo, si "Más de 2.5 goles" lo supera, no se repite "Más de 1.5").'} Las probabilidades de córners y tarjetas son menos precisas que las de resultado y goles. Toca una cuota justa para compararla con la de la casa.</p>`;
+    body+=`<p class="foot">Generado: ${fmtTime(R.ts)}. ${nRows} partidos con al menos una acción sobre ${Math.round(T.min*100)}%. ${T.all?'Se muestran todas las líneas que superan el mínimo.':'De cada línea se muestra solo la más exigente que supera el mínimo; marca "Mostrar todas las líneas" para verlas todas.'}${sec!=='team'?' En jugadores solo entran los titulares (de la alineación confirmada o probable, o del último partido).':''}</p>`;
   }
-  panel.innerHTML=`<section class="block" id="teamall"><h2>Acciones de equipo más probables</h2>
-  <p class="sub">Recopila, de todos los partidos que aún no comienzan, las acciones de equipo (resultado, doble oportunidad, ambos marcan, goles, córners y tarjetas) con una probabilidad igual o mayor al mínimo elegido.</p>
-  <div class="controls"><label>Probabilidad mínima<select id="taMin">${opt(.75,'75%')}${opt(.7,'70%')}</select></label>
+  panel.innerHTML=`<section class="block" id="teamall"><h2>Acciones más probables</h2>
+  <p class="sub">Reúne, de todos los partidos que aún no comienzan, las acciones con una probabilidad igual o mayor al mínimo elegido. Elige la sección:</p>
+  <div class="tasecs" role="tablist">${TA_SECS.map(([k,t])=>`<button type="button" role="tab" data-tasec="${k}" aria-selected="${k===sec}">${t}</button>`).join('')}</div>
+  <div class="controls"><label>Probabilidad mínima<select id="taMin">${opt(.75,'75%')}${opt(.7,'70%')}${opt(.65,'65%')}${opt(.6,'60%')}</select></label>
     <label style="flex-direction:row;gap:.5rem;align-items:center"><input type="checkbox" id="taAll"${T.all?' checked':''}> Mostrar todas las líneas</label>
-    <button class="btn primary" id="taGen">${T.res?'Actualizar':'Generar'}</button></div>
+    <button class="btn primary" id="taGen">${T.res?'Actualizar':'Generar'}</button>
+    ${T.res?'<button class="btn" type="button" data-tafold="0">Contraer todo</button><button class="btn" type="button" data-tafold="1">Desplegar todo</button>':''}</div>
   ${body}</section>`;
-  applyCollapse();
 }
 
 function renderCalibration(){
@@ -2312,8 +2439,7 @@ function importData(txt){
 document.getElementById('leagues').addEventListener('click',e=>{
   const d=e.target.closest('[data-dayk]');if(d){S.dayk=d.dataset.dayk;renderLeagues();renderSide();return}
   const b=e.target.closest('[data-league]');if(b)selectLeague(b.dataset.league)});
-document.getElementById('viewmode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.mode=b.dataset.mode;store.set('cj:mode',S.mode);
-  if(S.mode==='pais'){renderLeagues();renderSide();return}renderLeagues();renderSide()});
+document.getElementById('viewmode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.from=null;setMode(b.dataset.mode)});
 document.getElementById('fixtures').addEventListener('click',e=>{
   const dh=e.target.closest('[data-day]');
   if(dh){const k=dh.dataset.day,C=new Set(store.get('cj:days')||[]),open=dh.getAttribute('aria-expanded')==='true';
@@ -2451,22 +2577,25 @@ document.addEventListener('paste',e=>{
   if(looksExtract(t)){e.preventDefault();store.set('cj:clipLast',null);autoImport(t)}
 });
 document.getElementById('btnCalib').addEventListener('click',()=>{showDetail(true);S.sel=null;S.result=null;S.view='calib';renderSide();renderCalibration()});
-document.getElementById('btnBack').addEventListener('click',()=>{showDetail(false);S.view='match';renderLeagues();renderSide();const c=document.querySelector('.fx[aria-current=true]');if(c)c.scrollIntoView({block:'center'})});
+document.getElementById('btnBack').addEventListener('click',()=>{if(S.from==='acc'){S.from=null;setMode('acc');return}showDetail(false);S.view='match';renderLeagues();renderSide();const c=document.querySelector('.fx[aria-current=true]');if(c)c.scrollIntoView({block:'center'})});
 (function(){const T=['auto','dark','light'],L={auto:'auto',dark:'oscuro',light:'claro'},b=document.getElementById('btnTheme');
   const apply=t=>{if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;b.textContent='Tema: '+L[t]};
   let t=store.get('cj:theme')||'auto';apply(t);b.addEventListener('click',()=>{t=T[(T.indexOf(t)+1)%3];store.set('cj:theme',t);apply(t)})})();
 const setTopH=()=>document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px');setTopH();window.addEventListener('resize',setTopH);
-document.getElementById('btnTeamAll').addEventListener('click',()=>{showDetail(true);S.sel=null;S.result=null;S.view='teamall';renderSide();renderTeamAll()});
+document.getElementById('btnTeamAll').addEventListener('click',()=>{setMode('acc');return;S.sel=null;S.result=null;S.view='teamall';renderSide();renderTeamAll()});
 document.getElementById('panel').addEventListener('click',e=>{
   if(S.view!=='teamall')return;
+  const ts=e.target.closest('[data-tasec]');if(ts){S.tall.sec=ts.dataset.tasec;renderTeamAll();return}
+  const tf=e.target.closest('[data-tafold]');if(tf){const op=tf.dataset.tafold==='1';S.tall.closed=new Set();document.querySelectorAll('.tacard').forEach(d=>{d.open=op;if(!op)S.tall.closed.add(d.dataset.ta)});return}
   if(e.target.id==='taGen'){e.target.textContent='Calculando…';e.target.disabled=true;setTimeout(()=>{genTeamAll();renderTeamAll()},20);return}
-  const o=e.target.closest('[data-open]');if(o){const [lg,id]=o.dataset.open.split('|');selectLeague(lg);selectFixture(+id)}
+  const o=e.target.closest('[data-open]');if(o){e.preventDefault();const [lg,id]=o.dataset.open.split('|');openFromAcc(lg,+id);return}
 });
 document.getElementById('panel').addEventListener('change',e=>{
   if(S.view!=='teamall')return;
-  if(e.target.id==='taMin'){S.tall.min=+e.target.value;if(S.tall.res){genTeamAll()}renderTeamAll()}
-  if(e.target.id==='taAll'){S.tall.all=e.target.checked;if(S.tall.res){genTeamAll()}renderTeamAll()}
+  if(e.target.id==='taMin'){S.tall.min=+e.target.value;renderTeamAll()}
+  if(e.target.id==='taAll'){S.tall.all=e.target.checked;renderTeamAll()}
 });
+document.getElementById('panel').addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('tacard')){S.tall.closed=S.tall.closed||new Set();if(d.open)S.tall.closed.delete(d.dataset.ta);else S.tall.closed.add(d.dataset.ta)}},true);
 document.getElementById('panel').addEventListener('change',e=>{
   const ks=e.target.dataset&&e.target.dataset.koset;
   if(ks&&e.target.tagName==='SELECT'&&S.result){const k='cj:ko:'+S.result.fx.id,o=store.get(k)||{};o[ks]=e.target.value==='1';store.set(k,o);S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis();const b=document.getElementById('ko');if(b)b.scrollIntoView({block:'start'});return}
@@ -2521,7 +2650,7 @@ document.getElementById('panel').addEventListener('click',e=>{
 document.getElementById('panel').addEventListener('keydown',e=>{const h=e.target.closest('section.block>h2');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSec(h.parentElement)}});
 
 /* ===================== Inicio ===================== */
-S.mode=store.get('cj:mode')==='pais'?'pais':'dia';S.dayk=null;
+S.mode=store.get('cj:mode')==='pais'?'pais':'dia';S.tall.min=S.tall.min||.75;S.dayk=null;
 const firstWithData=LEAGUES.find(l=>loadDS(l.id));
 selectLeague(firstWithData?firstWithData.id:'bundesliga');
 </script>

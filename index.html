@@ -200,6 +200,8 @@ section.block.collapsed>*:not(h2){display:none}
 .daystrip button[aria-selected=true] small{background:rgba(0,0,0,.12)}
 .compgrp{margin:.7rem 0 .25rem;font-weight:700;display:flex;justify-content:space-between;gap:.5rem;align-items:baseline}
 .compgrp small{font-weight:400;opacity:.7}
+.fx small>.chip{display:inline-block!important;width:auto!important;max-width:100%}
+.fx small.comptag{font-weight:600;color:var(--turf);letter-spacing:.02em}
 .fx .ref{font-size:.78rem;opacity:.85}
 
 /* ===== Diseño 2: partidos en la página principal ===== */
@@ -1916,7 +1918,7 @@ function renderLeagues(){
   document.getElementById('leagues').className='leagues';
   document.getElementById('leagues').innerHTML=LEAGUES.filter(l=>l.id!=='custom').map(l=>`<button role="tab" aria-selected="${l.id===S.league}" data-league="${l.id}">${esc(l.name)}</button>`).join('');
 }
-function fxRow(D,f,SC,lg){
+function fxRow(D,f,SC,lg,tag){
   const lu=f.lu&&(f.lu[f.h.id]||f.lu[f.a.id]);
   return`<button class="fx" data-fx="${f.id}" data-lg="${lg}" aria-current="${S.sel===f.id&&S.league===lg}">
       <time>${fmtTime(f.ts*1000)}</time>
@@ -1924,8 +1926,9 @@ function fxRow(D,f,SC,lg){
         <span><img src="${logo(f.h.id)}" alt="" loading="lazy">${esc(f.h.name)}</span>
         <span><img src="${logo(f.a.id)}" alt="" loading="lazy">${esc(f.a.name)}</span>
         <i class="vs">vs</i>
-        ${D.single&&f.comp?`<small>${esc(f.comp)}</small>`:''}
-        ${(isCupFx(D,f)||f.ko)&&!(D.nt&&nlInfo(f.grp))?`<small>${esc(fxCompLabel(D,f))}</small>`:D.nt&&f.grp?`<small>${esc(nlShort(f.grp))}${f.r?' · Fecha '+f.r:''}</small>`:D.round2&&f.r?`<small>${esc(D.roundWord||'Jornada')} ${f.r}${f.r===D.round?' (pendiente)':''}</small>`:''}
+        ${tag?`<small class="comptag">${esc(tag)}</small>`:''}
+        ${!tag&&D.single&&f.comp?`<small>${esc(f.comp)}</small>`:''}
+        ${tag?'':(isCupFx(D,f)||f.ko)&&!(D.nt&&nlInfo(f.grp))?`<small>${esc(fxCompLabel(D,f))}</small>`:D.nt&&f.grp?`<small>${esc(nlShort(f.grp))}${f.r?' · Fecha '+f.r:''}</small>`:D.round2&&f.r?`<small>${esc(D.roundWord||'Jornada')} ${f.r}${f.r===D.round?' (pendiente)':''}</small>`:''}
         ${lu?`<small>${lu.conf==='confirmed'?'Alineaciones confirmadas':'Alineaciones probables'}</small>`:''}
         ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.lg&&f.ref.avg!=null?` <b class="refchip" title="Amarillas por partido esta temporada en ${esc(f.ref.comp||'esta competición')} (${f.ref.g} partidos), sin dejar que un partido atípico infle el promedio">${fmt2(refStats(f.ref,refLgAvg(D)).avg)}</b>`:''}</small>`:''}
         ${(f.arch||f.fin)?(()=>{const r=realFor(f);return`<small><span class="chip mid">${r?`Jugado ${r.gh}–${r.ga}`:'Comenzado'}: ${f.arch?'proyección previa':'proyección reconstruida'}</span></small>`})():(f.ts*1000<Date.now()?'<small>Ya comenzó</small>':'')}
@@ -1954,8 +1957,9 @@ function renderSideDay(){
   A.forEach(x=>{const g=grpOf(x),key=x.li+'|'+g.comp;(G[key]=G[key]||{g,li:x.li,list:[]}).list.push(x)});
   const groups=Object.values(G).sort((a,b)=>a.li-b.li||a.g.comp.localeCompare(b.g.comp));
   info.innerHTML=A.length?`<span><b>${esc(fmtDay(new Date(S.dayk+'T12:00:00').getTime()))}</b>: ${A.length} ${A.length===1?'partido':'partidos'} en ${groups.length} ${groups.length===1?'competición':'competiciones'}, de las ligas que importaste. Toca un partido para ver su análisis.</span>`:'';
-  box.innerHTML=groups.map(gr=>`<div class="compcard"><div class="compgrp"><span>${esc(gr.g.comp)} <small>${esc(gr.g.where)}</small></span><small>${gr.list.length} ${gr.list.length===1?'partido':'partidos'}</small></div>`+
-    gr.list.sort((a,b)=>a.f.ts-b.f.ts).map(x=>fxRow(x.D,x.f,null,x.lg)).join('')+'</div>').join('')||'<p class="foot">No hay partidos importados para este día.</p>';
+  // orden cronológico, sin agrupar por liga: cada partido lleva su competición
+  const tagOf=x=>{const g=grpOf(x),c=(isCupFx(x.D,x.f)||x.f.ko)&&!(x.D.nt&&nlInfo(x.f.grp))?fxCompLabel(x.D,x.f):x.D.nt&&x.f.grp?g.comp+' · '+nlShort(x.f.grp):g.comp;return(g.where&&!c.includes(g.where)?g.where+' · ':'')+c};
+  box.innerHTML=A.length?'<div class="compcard">'+A.slice().sort((a,b)=>a.f.ts-b.f.ts||a.li-b.li).map(x=>fxRow(x.D,x.f,null,x.lg,tagOf(x))).join('')+'</div>':'<p class="foot">No hay partidos importados para este día.</p>';
 }
 function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button><button data-mode="pais" aria-pressed="${S.mode==='pais'}">Por liga</button><button data-mode="acc" aria-pressed="${S.mode==='acc'}">Acciones</button><button data-mode="esp" aria-pressed="${S.mode==='esp'}">Específicos</button>`}
 function setMode(m){if(m==='esp'){S.league='custom';S.D=loadDS('custom');S.sel=null}else if(m==='pais'&&S.league==='custom'){const f=LEAGUES.find(l=>l.id!=='custom'&&loadDSc(l.id))||LEAGUES[0];S.league=f.id;S.D=loadDS(f.id)}

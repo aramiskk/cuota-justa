@@ -461,6 +461,10 @@ window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addE
         comp:(E.tournaments&&E.tournaments.name)||(E.unique_tournaments&&E.unique_tournaments.name)||'',fin:e.status&&e.status!=='notstarted'?1:0}];
       fx[0].g=(E.homeTeam.gender==='F'||E.awayTeam.gender==='F')?'F':(E.homeTeam.gender||'');
       fx[0].cut=eut;fx[0].slug=e.roundSlug||'';fx[0].cid=e.customId||'';var nowS=Math.floor(Date.now()/1000),WIN=null;
+      if([17,8,23,35,34,37,52,325].indexOf(eut)>=0&&E.tournaments&&E.tournaments.internalId&&e.seasonId){say('Leyendo la tabla de posiciones…');
+        var SD=await J('/api/tournament/'+E.tournaments.internalId+'/'+e.seasonId+'/standing',true),sdd=(SD&&SD.data)||[],seen1={};
+        var tb1=sdd.filter(function(z){if(!z||z.teamId==null||seen1[z.teamId])return false;seen1[z.teamId]=1;return true}).map(function(z){return{t:z.teamId,n:z.teamName,pos:z.position,mp:z.matchesPlayed,pts:z.points,gf:z.goalsFor,ga:z.goalsAgainst}});
+        if(tb1.length>=10){fx[0].table=tb1;fx[0].tableTs=Date.now()}}
       if(e.refereeId){var RF=await J('/api/referee/'+e.refereeId,true),rd=RF&&RF.data;if(rd)fx[0].ref={id:e.refereeId,n:rd.name}}
       NT=eut===10783||!!(E.homeTeam.national&&E.awayTeam.national);
       if(NT){fx[0].h.iid=E.homeTeam.internalId;fx[0].a.iid=E.awayTeam.internalId;if(eut===10783)fx[0].grp=fx[0].comp}
@@ -1819,9 +1823,13 @@ const ZONES={
   brasileirao:[['tit','Título',1,1],['lib','Libertadores',1,6],['sud','Sudamericana',7,12],['rel','Descenso',-4,-1]]
 };
 const STK_START=.5,STK_SHOW=.7,STK_SWING=.15;
+const UT2Z={17:'premier',8:'laliga',23:'seriea',35:'bundesliga',34:'ligue1',37:'eredivisie',52:'superlig',325:'brasileirao'};
+/* Partidos específicos: cada partido trae su propia tabla; se arma un "dataset" mínimo para simular esa liga */
+function stakeD(D,fx){if(!D||!D.single)return D;const zk=UT2Z[fx.cut||fx.ut];if(!zk||!fx.table)return null;
+  return{league:zk,stkKey:'c'+fx.id,table:fx.table,tableTs:fx.tableTs,ts:fx.tableTs,fixtures:[{...fx,cut:0}]}}
 function stakeSim(D){
   if(!D||!ZONES[D.league]||!D.table||D.table.length<10)return null;
-  S.stk=S.stk||{};const key=D.ts+'|'+(D.tableTs||0);if(S.stk[D.league]&&S.stk[D.league].key===key)return S.stk[D.league].res;
+  S.stk=S.stk||{};const key=D.ts+'|'+(D.tableTs||0),ck=D.stkKey||D.league;if(S.stk[ck]&&S.stk[ck].key===key)return S.stk[ck].res;
   const T=D.table.slice().sort((a,b)=>a.pos-b.pos),n=T.length,R=2*(n-1),avgMP=T.reduce((s,z)=>s+z.mp,0)/n,frac=avgMP/R;
   let res={frac,R,round:Math.round(avgMP),n,T,early:frac<STK_START,fx:{},base:{}};
   if(!res.early){
@@ -1844,11 +1852,11 @@ function stakeSim(D){
     res.Z=Z;T.forEach((z,i)=>res.base[z.t]=btally[i].map(c=>c/N));
     FX.forEach(f=>{const t=tally[f.id],cv=o=>o.n?o.z.map(c=>c/o.n):null;res.fx[f.id]={h:{W:cv(t.h[0]),D:cv(t.h[1]),L:cv(t.h[2])},a:{W:cv(t.a[0]),D:cv(t.a[1]),L:cv(t.a[2])}}});
   }
-  S.stk[D.league]={key,res};return res;
+  S.stk[ck]={key,res};return res;
 }
 /* Avisos de un partido: zonas donde el resultado cambia la probabilidad */
 function stakeInfo(D,fx){
-  const st=stakeSim(D);if(!st)return null;
+  D=stakeD(D,fx);const st=stakeSim(D);if(!st)return null;
   if(st.early)return{early:true,st};
   const F=st.fx[fx.id];if(!F)return null;const out=[];
   [['h',fx.h],['a',fx.a]].forEach(([k,t])=>{const z=st.T.find(r=>r.t===t.id),b=st.base[t.id],P=F[k];if(!z||!b||!P.W||!P.L)return;
@@ -1871,7 +1879,7 @@ function stakeNotes(D,fx){
   return[`Tabla, fecha ${I.st.round} de ${I.st.R}: ${lines.join(' ')} Probabilidades de terminar en cada zona, simulando 5.000 veces lo que queda de la temporada (zonas aproximadas).`];
 }
 function stakeChip(D,fx){
-  if(!D||!ZONES[D.league]||!D.table)return'';
+  D=stakeD(D,fx);if(!D||!ZONES[D.league]||!D.table)return'';
   const n=D.table.length,R=2*(n-1),avg=D.table.reduce((s,z)=>s+z.mp,0)/n;if(avg/R<STK_START)return'';
   const I=stakeInfo(D,fx);if(!I||I.early)return'';
   const labs=[...new Set(I.out.flatMap(o=>o.items.filter(x=>x.sw>=.1).map(x=>x.k==='rel'||x.k==='po'?'descenso':x.k==='tit'?'título':'copas internacionales')))];

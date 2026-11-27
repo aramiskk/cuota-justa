@@ -179,6 +179,9 @@ section.block.collapsed>*:not(h2){display:none}
 .minp.vno{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
 .mlegend{display:inline-flex;gap:.35rem;align-items:center;flex-wrap:wrap}.mlegend .minp{width:auto;padding:.05rem .35rem;font-size:.8rem;display:inline-block}
 .tacard{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:.5rem 0}
+.tamatch{font-weight:700;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.tamatch:hover{text-decoration-color:currentColor}
+.taproj{flex-basis:100%;font-size:.9rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+details.tacard.tafocus{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
 .tahead{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.2rem}.tahead time{font-family:var(--fd);font-weight:600}.tahead small{color:var(--muted);flex-basis:100%}
 .tacard .picks li{padding:.35rem 0}.tacard .picks .num{margin-left:auto;margin-right:.6rem}
 .odd.hit{border-color:var(--amber);background:var(--amber-soft)}
@@ -312,7 +315,7 @@ body.acc .navstick{margin-bottom:0;padding-bottom:0}
     <div class="dsinfo" id="dsinfo"></div>
     <div id="fixtures"></div>
   </aside>
-  <div class="backbar" id="backbar"><button class="btn" id="btnBack" type="button">← Volver a los partidos</button></div>
+  <div class="backbar" id="backbar"><button class="btn" id="btnBack" type="button">← Volver a los partidos</button> <button class="btn" id="btnToAcc" type="button">Acciones de este partido →</button></div>
   <div class="panel" id="panel"></div>
 </main>
 
@@ -1963,7 +1966,7 @@ function renderSideDay(){
 }
 function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button><button data-mode="pais" aria-pressed="${S.mode==='pais'}">Por liga</button><button data-mode="acc" aria-pressed="${S.mode==='acc'}">Acciones</button><button data-mode="esp" aria-pressed="${S.mode==='esp'}">Específicos</button>`}
 function setMode(m){if(m==='esp'){S.league='custom';S.D=loadDS('custom');S.sel=null}else if(m==='pais'&&S.league==='custom'){const f=LEAGUES.find(l=>l.id!=='custom'&&loadDSc(l.id))||LEAGUES[0];S.league=f.id;S.D=loadDS(f.id)}
-  S.mode=m;if(m!=='acc'&&m!=='esp')store.set('cj:mode',m);document.body.classList.toggle('acc',m==='acc');document.body.classList.remove('detail');S.view=m==='acc'?'teamall':'match';renderLeagues();renderSide();if(m==='acc')renderTeamAll();window.scrollTo({top:0})}
+  S.mode=m;if(S.tall)S.tall.focus=null;if(m!=='acc'&&m!=='esp')store.set('cj:mode',m);document.body.classList.toggle('acc',m==='acc');document.body.classList.remove('detail');S.view=m==='acc'?'teamall':'match';renderLeagues();renderSide();if(m==='acc')renderTeamAll();window.scrollTo({top:0})}
 function openFromAcc(lg,id){const D=loadDSc(lg),f=D&&D.fixtures.find(x=>x.id===id);if(!f)return;S.from='acc';S.mode='dia';S.dayk=dayKey(f.ts*1000);document.body.classList.remove('acc');S.league=lg;S.D=loadDS(lg);if(S.D)S.N=Math.min(S.N,S.D.N||8);renderLeagues();selectFixture(id)}
 function renderSide(){
   if(S.mode==='acc'){document.getElementById('dsinfo').innerHTML='';document.getElementById('fixtures').innerHTML='';return}
@@ -2301,7 +2304,7 @@ function genTeamAll(){
   const min=S.tall.min,now=Date.now(),rows=[],stale=[],empty=[];
   LEAGUES.forEach(L=>{
     const D=loadDS(L.id);if(!D){empty.push(L.name);return}
-    if(now-D.ts>48*3600e3)stale.push(L.name);
+    if(now-D.ts>48*3600e3&&D.fixtures.some(f=>!f.arch&&!f.fin&&f.ts*1000>now&&f.ts*1000<now+7*864e5))stale.push(L.name);
     D.fixtures.filter(f=>!f.arch&&!f.fin&&f.ts*1000>now).forEach(fx=>{
       try{const R=analyzeData(D,fx);rows.push({L,fx,R})}catch(e){}
     });
@@ -2353,16 +2356,20 @@ function renderTeamAll(){
       const ms=SEC_FAM[sec]?pickTeamMarkets(teamMarkets(A).filter(m=>SEC_FAM[sec].includes(m.fam)),T.min,T.all).map(m=>({label:m.label,p:m.p,sub:TFAM[m.fam]}))
         :sec==='hot'?hotPlayers(A).map(x=>({label:x.label,p:x.p,sub:`${pct(x.p)} hoy, ${pct(x.pb)} con su ritmo normal: ${x.why.join('; ')}`}))
         :playerPicks(A,sec,T.min,T.all);
-      if(!ms.length)return;nRows++;
+      const focus=T.focus===L.id+'|'+fx.id;if(!ms.length&&!focus&&!T.showAll)return;if(ms.length)nRows++;
       const d=fmtDay(fx.ts*1000);if(d!==day){body+=`<div class="day" style="cursor:default">${esc(d)}</div>`;day=d}
-      const key=L.id+'|'+fx.id,open=!T.closed.has(key);
-      body+=`<details class="tacard" data-ta="${esc(key)}"${open?' open':''}><summary class="tahead"><span class="chip">${esc(L.name)}</span><time>${fmtTime(fx.ts*1000)}</time>
-        <b>${esc(fx.h.name)} vs ${esc(fx.a.name)}</b><small>${ms.length} ${ms.length===1?'acción':'acciones'} · goles esperados ${f1(A.lamH)}–${f1(A.lamA)}, ${src[A.src]||A.src}</small>
+      const key=L.id+'|'+fx.id,open=focus||(ms.length&&!T.closed.has(key)),P=A.proj,n1=x=>x.toFixed(1).replace('.',','),hn=fx.h.name,an=fx.a.name;
+      const pj=sec==='tsh'?`Remates proyectados: ${n1(P.h.sh+P.a.sh)} en el partido (${hn} ${n1(P.h.sh)}, ${an} ${n1(P.a.sh)})`
+        :sec==='tsot'?`Remates al arco proyectados: ${n1(P.h.sot+P.a.sot)} en el partido (${hn} ${n1(P.h.sot)}, ${an} ${n1(P.a.sot)})`
+        :sec==='sv'?`Remates al arco proyectados: ${hn} ${n1(P.h.sot)}, ${an} ${n1(P.a.sot)}; atajadas esperadas: ${hn} ${n1(P.h.saves)}, ${an} ${n1(P.a.saves)}`
+        :sec==='hot'?`Remates proyectados: ${hn} ${n1(P.h.sh)}, ${an} ${n1(P.a.sh)}; al arco: ${n1(P.h.sot)} y ${n1(P.a.sot)}`
+        :`Goles ${n1(A.lamH+A.lamA)} (${n1(A.lamH)}–${n1(A.lamA)}) · córners ${n1(P.h.cor+P.a.cor)} (${n1(P.h.cor)}–${n1(P.a.cor)}) · tarjetas ${n1(P.h.cards+P.a.cards)} (${n1(P.h.cards)}–${n1(P.a.cards)})`;
+      body+=`<details class="tacard${focus?' tafocus':''}" data-ta="${esc(key)}"${open?' open':''}><summary class="tahead"><span class="chip">${esc(L.name)}</span><time>${fmtTime(fx.ts*1000)}</time>
+        <a href="#" class="tamatch" data-open="${esc(key)}" title="Ver el análisis de este partido">${esc(fx.h.name)} vs ${esc(fx.a.name)}</a><span class="taproj">${esc(pj)}</span><small>${ms.length?ms.length+' '+(ms.length===1?'acción':'acciones'):'Ninguna acción sobre '+Math.round(T.min*100)+'%'} · ${src[A.src]||A.src}</small>
         <button class="linkbtn" data-open="${esc(key)}" type="button">Ver análisis →</button></summary>
-        <ul class="picks">${ms.map(m=>`<li><div>${esc(m.label)}<small>${esc(m.sub||'')}</small></div>${oddBtn(`${fx.h.name} vs ${fx.a.name}: ${m.label}`,m.p,0)}</li>`).join('')}</ul></details>`;
+        ${ms.length?'':`<p class="foot">Este partido no tiene acciones de esta sección con ${Math.round(T.min*100)}% o más. Baja la probabilidad mínima o revisa las proyecciones de arriba.</p>`}<ul class="picks">${ms.map(m=>`<li><div>${esc(m.label)}<small>${esc(m.sub||'')}</small></div>${oddBtn(`${fx.h.name} vs ${fx.a.name}: ${m.label}`,m.p,0)}</li>`).join('')}</ul></details>`;
     });
     if(!nRows)body+=`<p class="foot">Ningún partido por comenzar tiene acciones en esta sección con ${Math.round(T.min*100)}% o más.</p>`;
-    if(R.empty.length)body+=`<p class="foot">Ligas sin datos importados: ${esc(R.empty.join(', '))}.</p>`;
     body+=`<p class="foot">Generado: ${fmtTime(R.ts)}. ${nRows} partidos con al menos una acción sobre ${Math.round(T.min*100)}%. ${T.all?'Se muestran todas las líneas que superan el mínimo.':'De cada línea se muestra solo la más exigente que supera el mínimo; marca "Mostrar todas las líneas" para verlas todas.'}${sec==='sv'?' Solo arqueros titulares (de la alineación confirmada o probable, o del último partido).':''}${sec==='hot'?' Esta sección no usa la probabilidad mínima: muestra titulares cuya proyección de hoy supera en 12 puntos o más lo que daría su ritmo normal (su promedio antes de la racha, o el de la temporada si el aumento viene del rival), con al menos 50% de probabilidad. Si la casa le paga como a su ritmo normal, puede haber valor.':''}${sec==='tsh'||sec==='tsot'?' Los remates se proyectan con una distribución más dispersa que la de los goles, porque varían mucho de un partido a otro.':''}</p>`;
   }
   panel.innerHTML=`<section class="block" id="teamall"><h2>Acciones más probables</h2>
@@ -2634,6 +2641,11 @@ document.addEventListener('paste',e=>{
   if(looksExtract(t)){e.preventDefault();store.set('cj:clipLast',null);autoImport(t)}
 });
 document.getElementById('btnCalib').addEventListener('click',()=>{showDetail(true);S.sel=null;S.result=null;S.view='calib';renderSide();renderCalibration()});
+document.getElementById('btnToAcc').addEventListener('click',()=>{
+  if(!S.sel)return;const key=S.league+'|'+S.sel,lg=S.league,id=S.sel;S.from=null;setMode('acc');S.tall.focus=key;
+  const go=()=>{if(S.tall.closed)S.tall.closed.delete(key);renderTeamAll();const c=document.querySelector(`details.tacard[data-ta="${CSS.escape(key)}"]`);if(c)c.scrollIntoView({block:'start'});
+    else{/* partido ya comenzado o sin datos para Acciones */const p=document.getElementById('teamall');if(p)p.insertAdjacentHTML('afterbegin','<div class="msg note">Este partido no aparece en Acciones: solo se incluyen los partidos que aún no comienzan.</div>')}};
+  if(!S.tall.res||!S.tall.res.rows.some(r=>r.L.id===lg&&r.fx.id===id)){genTeamAll()}go()});
 document.getElementById('btnBack').addEventListener('click',()=>{if(S.from==='acc'){S.from=null;setMode('acc');return}showDetail(false);S.view='match';renderLeagues();renderSide();const c=document.querySelector('.fx[aria-current=true]');if(c)c.scrollIntoView({block:'center'})});
 (function(){const T=['auto','dark','light'],L={auto:'auto',dark:'oscuro',light:'claro'},b=document.getElementById('btnTheme');
   const apply=t=>{if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;b.textContent='Tema: '+L[t]};

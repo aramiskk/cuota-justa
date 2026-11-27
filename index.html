@@ -1114,6 +1114,11 @@ function calFactors(src){
 }
 
 /* ===================== Anclaje al mercado (1X2 y goles) ===================== */
+function importedMarket(id){const T=store.get('cj:todds:'+id);if(!T)return null;
+  const bk=['bet365','betano'].find(b=>T[b]&&T[b]['res:h']&&T[b]['res:d']&&T[b]['res:a'])||Object.keys(T).find(b=>Object.keys(T[b]).some(k=>/^gO:/.test(k)));if(!bk)return null;
+  const O=T[bk],M={casa:bookName(bk)};if(O['res:h']&&O['res:d']&&O['res:a'])M['1x2']=[O['res:h'],O['res:d'],O['res:a']];
+  M.goles={};Object.keys(O).forEach(k=>{const m=k.match(/^gO:(\d+)$/);if(m&&O['gU:'+m[1]]&&(+m[1]>=2&&+m[1]<=4))M.goles[String(+m[1]-.5)]=[O[k],O['gU:'+m[1]]]});
+  return M['1x2']||Object.keys(M.goles).length?M:null}
 function marketLambda(M,totPrior){
   if(!M)return null;
   const x=M['1x2'];let pH=null,pD=null,pA=null;
@@ -1164,7 +1169,10 @@ function analyzeData(D,fx){
     else{const ex=cupX?.6:.9;lamH*=Math.pow(lvH.f/lvA.f,ex);lamA*=Math.pow(lvA.f/lvH.f,ex);src='liga'}
   }else if(eloS){lamH=.7*lamH+.3*eloS.h;lamA=.7*lamA+.3*eloS.a}
   const lamB={h:lamH,a:lamA};
-  const Od=loadOdds(fx.id),mkt=Od&&Od.mercado?marketLambda(Od.mercado,lamH+lamA):null;
+  const Od=loadOdds(fx.id);let mkt=Od&&Od.mercado?marketLambda(Od.mercado,lamH+lamA):null;
+  // Cuotas importadas de resultado y goles: anclan la fuerza solo cuando el modelo no tiene una buena medida propia
+  // (sin Elo, partido femenino, selecciones o nivel de liga). Con Elo se mantiene el modelo, para poder detectar valor en esos mercados.
+  if(!mkt&&(fem||D.nt||src==='liga'||src==='selecciones'||!eloS)){const M=importedMarket(fx.id);if(M)mkt=marketLambda(M,lamH+lamA)}
   if(mkt){lamH=mkt.h;lamA=mkt.a;src='mercado'}
   const u={lamH,lamA};
   const cf=calFactors(src);
@@ -2192,7 +2200,7 @@ function renderAnalysisInner(){
   if(R.src==='mercado')notes.push(`Fuerza de los equipos anclada al mercado${R.mkt.src?' ('+R.mkt.src+')':''}: ${R.mkt.has1x2?'cuotas de resultado':''}${R.mkt.has1x2&&R.mkt.hasGoals?' y ':''}${R.mkt.hasGoals?'cuotas de goles':''}.`);
   const natT=!D.nt&&D.single&&R.lvH&&R.lvA&&!D.teams[fx.h.id].dom&&!D.teams[fx.a.id].dom;
   if(natT&&R.src!=='mercado')notes.push('Partido de selecciones: la app no tiene un rating de fuerza para selecciones, así que compara a ambos equipos solo por sus últimos partidos, que se jugaron contra rivales de nivel muy distinto. Importa las cuotas de resultado (1X2) y de más/menos goles para anclar la fuerza al mercado; es lo más fiable en este tipo de partidos.');
-  else if(R.src==='liga')notes.push(loadElo()?'Fuerza estimada por nivel de liga: no se encontró el Elo de alguno de los equipos (puedes asignarlo abajo). Incluye las cuotas de resultado y goles para anclarla al mercado.':'Fuerza estimada por nivel de liga: menos precisa. Importa los ratings Elo desde clubelo.com, o incluye las cuotas de resultado y goles para anclarla al mercado.');
+  else if(R.src==='liga')notes.push(loadElo()?'Fuerza estimada por nivel de liga: no se encontró el Elo de alguno de los equipos (puedes asignarlo abajo). Importa las cuotas del partido (resultado y goles) para anclarla al mercado.':'Fuerza estimada por nivel de liga: menos precisa. Importa los ratings Elo desde clubelo.com, o importa las cuotas del partido (resultado y goles) para anclarla al mercado.');
   nearNotes(D,fx).forEach(n=>notes.push(n));
   try{const H=hotPlayers(R);if(H.length)notes.push('Por encima de lo normal: '+H.slice(0,3).map(x=>`${x.label}, ${pct(x.p)} hoy frente a ${pct(x.pb)} con su ritmo normal (${x.why.join('; ')}). ${x.pay?payTxt(x):''}`).join(' ')+(H.some(x=>x.pay)?'':' Importa las cuotas del partido para saber si la casa paga de más.'))}catch(e){}
   if(!fx.arch&&!fx.fin)try{stakeNotes(D,fx).forEach(n=>notes.push(n))}catch(e){}
@@ -2205,7 +2213,7 @@ function renderAnalysisInner(){
     else if(R.src!=='mercado')notes.push('Partido de selecciones sin datos de club suficientes para medir la fuerza del plantel: se compara solo por sus últimos partidos, jugados contra rivales de nivel muy distinto. Extrae con "Datos de club" activado para esta liga, o importa las cuotas 1X2 y de goles para anclar la fuerza al mercado.');
     notes.push(`${isAfr(D)?'Ventaja de local de las eliminatorias de la Copa Africana (498 partidos desde 2019; el local se lleva el 60% de los puntos)':'Ventaja de local de la Nations League (fase de grupos 2022-25 con público y la edición en curso)'}: ${R.src==='mercado'?'los goles ya la traen incluida desde el mercado; ':`goles ×${R.HA.g[0]} local y ×${R.HA.g[1]} visita; `}córners ×${R.HA.cor[0]} y ×${R.HA.cor[1]}; tarjetas ×${R.HA.cards[0]} y ×${R.HA.cards[1]}. En clubes la app usa goles ×1.06 / ×0.95, córners ×1.04 / ×0.96 y no ajusta tarjetas.`);
   }
-  if(R.src==='elo')notes.push(`Fuerza de los equipos según el Elo: ${fx.h.name} ${R.eH.elo}, ${fx.a.name} ${R.eA.elo} (probabilidad de ganar o empatar a medias del local: ${pct(R.eloS.We)}). Incluye las cuotas de resultado y goles para anclarla al mercado.`);
+  if(R.src==='elo')notes.push(`Fuerza de los equipos según el Elo: ${fx.h.name} ${R.eH.elo}, ${fx.a.name} ${R.eA.elo} (probabilidad de ganar o empatar a medias del local: ${pct(R.eloS.We)}). Importa las cuotas del partido (resultado y goles) para anclarla al mercado.`);
   // la corrección por calibración se aplica sin aviso (se revisa en Calibración)
   if(R.src==='mercado'){
     const d=(x,y)=>Math.abs(Math.log(x/y));
@@ -2247,7 +2255,6 @@ function renderAnalysisInner(){
     ${eloBox(R)}
     <div class="controls"><button class="btn" data-collapse="all">Contraer todo</button><button class="btn" data-collapse="none">Desplegar todo</button></div>
     <div class="controls">${(R.nMan||(R.TL&&R.TL.length))&&!(R.odds&&Object.keys(R.odds.casas||{}).length)?`<span>Cuotas importadas: <b>${R.nMan} de jugadores, ${(R.TL||[]).length} del partido</b></span><button class="btn" id="btnOdds">Importar más cuotas</button><button class="btn" id="btnOddsDel">Borrar cuotas de este partido</button>`:R.odds&&Object.keys(R.odds.casas||{}).length?`<span>Cuotas cargadas: <b>${esc(Object.keys(R.odds.casas).map(bookName).join(', '))}</b></span><button class="btn" id="btnOdds">Reemplazar cuotas</button><button class="btn" id="btnOddsDel">Quitar cuotas</button>`:`<button class="btn${R.odds&&R.odds.mercado?'':' primary'}" id="btnOdds">Importar cuotas de este partido</button>`}</div>
-    ${mktForm(R)}
   </div>
   ${blockNL(R)}
   ${blockKO(R)}

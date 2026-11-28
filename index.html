@@ -388,6 +388,14 @@ body.acc .navstick{margin-bottom:0;padding-bottom:0}
   <div class="row"><button class="btn" id="oddsCancel">Cancelar</button><button class="btn primary" id="oddsSave">Importar</button></div>
 </dialog>
 
+<dialog id="luDialog">
+  <h2>Importar alineaciones</h2>
+  <p id="luFor"></p>
+  <p>Cuando la casa publica las formaciones antes que StatsHub: en Betano abre la pestaña <b>Formaciones</b> del partido, cópiala con el marcador "CJ copiar cuotas" (toca el título de la sección) o seleccionándola con el mouse, y pégala aquí. La app reconoce a los jugadores de cada equipo; todo lo que aparece después de "Suplentes" o "Banca" se toma como banca. Si la casa muestra un equipo a la vez (como Betano), pega uno, pulsa "Usar estas alineaciones" y repite con el otro: se guardan los dos.</p>
+  <textarea id="luText" placeholder="Pega aquí las formaciones"></textarea>
+  <div id="luPrev"></div>
+  <div class="row"><button class="btn" id="luDel" type="button">Quitar alineaciones importadas</button><button class="btn" id="luCancel" type="button">Cancelar</button><button class="btn primary" id="luSave" type="button">Usar estas alineaciones</button></div>
+</dialog>
 <script type="text/plain" id="csrc">(function(){if(window.__cjc)return;window.__cjc=1;
 var st=document.createElement('style');st.textContent='.__cjh{outline:3px solid #F2B53A!important;outline-offset:2px;background:rgba(242,181,58,.12)!important}';document.head.appendChild(st);
 var tip=document.createElement('div');tip.textContent='Cuota justa: toca el TÍTULO del mercado que quieres copiar (Esc o toca este aviso para cancelar)';tip.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:90vw;background:#111;color:#fff;padding:10px 14px;border-radius:8px;font:600 14px/1.35 sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4);text-align:center';document.body.appendChild(tip);
@@ -1207,7 +1215,8 @@ function shotsPerXG(G,k,prior){
 
 function analyzeData(D,fx){
   const hG=teamGames(D,fx.h.id,fx.ts).slice(0,S.N),aG=teamGames(D,fx.a.id,fx.ts).slice(0,S.N);
-  const luH=fx.lu&&fx.lu[fx.h.id],luA=fx.lu&&fx.lu[fx.a.id];
+  const ML=store.get('cj:mlu:'+fx.id),mix=(t)=>{const m=ML&&ML[t],o=fx.lu&&fx.lu[t];if(!m)return o;return{...(o||{}),xi:m.xi,conf:'confirmed',src:m.src,mts:m.ts,nm:{...((o&&o.nm)||{}),...(m.nm||{})}}};
+  const luH=mix(fx.h.id),luA=mix(fx.a.id);
   const hForm=(luH&&luH.form)||(hG.find(g=>g.form)||{}).form||null;
   const aForm=(luA&&luA.form)||(aG.find(g=>g.form)||{}).form||null;
   const prior=D._prior||leaguePrior(D,fx.fin?fx.ts:null);
@@ -2223,7 +2232,7 @@ function importedBooks(id){const b=new Set();try{const O=loadOdds(id);if(O&&O.ca
 function fxState(D,f){const now=Date.now(),t=f.ts*1000;let r=null;if(f.arch||f.fin||t<now){try{r=realFor(f,D)}catch(e){}}
   return{r,st:r||f.fin||now>=t+135*60e3?'fin':t<=now?'live':'pre'}}
 function fxRow(D,f,SC,lg,tag){
-  const lu=f.lu&&(f.lu[f.h.id]||f.lu[f.a.id]),X=fxState(D,f),r=X.r;
+  const mlu=store.get('cj:mlu:'+f.id),lu=mlu?{conf:'confirmed'}:f.lu&&(f.lu[f.h.id]||f.lu[f.a.id]),X=fxState(D,f),r=X.r;
   return`<button class="fx fx-${X.st}" data-fx="${f.id}" data-lg="${lg}" aria-current="${S.sel===f.id&&S.league===lg}">
       ${X.st==='live'?'<time class="live">● En vivo</time>':X.st==='fin'?'<time class="fin">FIN</time>':`<time>${fmtTime(f.ts*1000)}</time>`}
       <span class="teams">
@@ -2412,7 +2421,9 @@ function renderAnalysisInner(){
     ${eloBox(R)}
     <div class="controls"><button class="btn" data-collapse="all">Contraer todo</button><button class="btn" data-collapse="none">Desplegar todo</button></div>
     <div class="controls">${(R.nMan||(R.TL&&R.TL.length))&&!(R.odds&&Object.keys(R.odds.casas||{}).length)?`<span>Cuotas importadas: <b>${R.nMan} de jugadores, ${(R.TL||[]).length} del partido</b></span><button class="btn" id="btnOdds">Importar más cuotas</button><button class="btn" id="btnOddsDel">Borrar cuotas de este partido</button>`:R.odds&&Object.keys(R.odds.casas||{}).length?`<span>Cuotas cargadas: <b>${esc(Object.keys(R.odds.casas).map(bookName).join(', '))}</b></span><button class="btn" id="btnOdds">Reemplazar cuotas</button><button class="btn" id="btnOddsDel">Quitar cuotas</button>`:`<button class="btn${R.odds&&R.odds.mercado?'':' primary'}" id="btnOdds">Importar cuotas de este partido</button>`}</div>
+  <button class="btn" id="btnLu" type="button">${R.luH&&R.luH.src||R.luA&&R.luA.src?'Alineaciones importadas ✓ (cambiar)':'Importar alineaciones'}</button>
   </div>
+  ${(R.luH&&R.luH.src)||(R.luA&&R.luA.src)?`<div class="msg note">Alineaciones importadas desde ${esc((R.luH||R.luA).src)} (${fmtTime((R.luH&&R.luH.mts)||(R.luA&&R.luA.mts))}): se usan como titulares confirmados en lugar de las de StatsHub.</div>`:''}
   ${blockNL(R)}
   ${blockKO(R)}
   ${blockResult(R)}
@@ -2892,6 +2903,7 @@ document.getElementById('panel').addEventListener('click',e=>{
   if(gr&&S.result&&gr.dataset.genreal==='1'&&!manCount(S.result.fx.id)&&!loadOdds(S.result.fx.id)){const h=document.querySelector('.genhint');if(h){h.hidden=false;h.style.color='var(--warn)'}return}
   if(gr&&S.result){S.realGen=gr.dataset.genreal==='1'?S.result.fx.id:null;renderAnalysis();const s=document.getElementById(S.realGen?'real':'dream');if(s)s.scrollIntoView({block:'start'});return}
   if(e.target.id==='btnOdds'){openOdds();return}
+  if(e.target.id==='btnLu'){openLu();return}
   if(e.target.id==='mkSave'){mktSave();return}
   if(e.target.dataset&&e.target.dataset.koset==='reset'&&e.target.tagName==='BUTTON'){try{localStorage.removeItem('cj:ko:'+S.result.fx.id)}catch(x){}S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis();return}
   if(e.target.id==='mkDel'){mktDel();return}
@@ -3053,6 +3065,40 @@ const odlg=document.getElementById('oddsDialog'),omsg=document.getElementById('o
 const cjcHref=()=>'javascript:'+encodeURIComponent(document.getElementById('csrc').textContent.replace(/\n/g,''));
 (function(){const a=document.getElementById('cjcLink');a.href=cjcHref();a.addEventListener('click',e=>e.preventDefault());
   const b=document.getElementById('cjcCopy');b.onclick=async()=>{try{await navigator.clipboard.writeText(cjcHref());b.textContent='Código copiado'}catch(e){b.textContent='No se pudo copiar'}}})();
+/* Alineaciones pegadas desde la casa */
+function parseLineups(R,txt){
+  const find=playerFinder(R),lines=String(txt).split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const res={h:{xi:[],bench:[]},a:{xi:[],bench:[]}},miss=[],seen=new Set();let subs={h:false,a:false},cur=null;
+  let skipNext=false;
+  lines.forEach(x=>{const n=normName(x);if(skipNext){skipNext=false;return}
+    if(/^(formaciones?|alineaciones?|lineups?|titulares|once inicial|xi inicial|jugador|posicion|disminuir|aumentar|mostrar (mas|menos)|goleador( \d\+?)?|asistencias|tarjetas|tiros( al arco)?|remates( al arco)?|atajadas del arquero)$/.test(n)||/formacion|anunciad|confirmad|probable/.test(n)&&n.split(' ').length<=3)return;
+    if(/^\d+[.,]?\d*\+?$/.test(x)||/^\d-\d(-\d){1,3}$/.test(x))return;
+    if(/^(suplentes|banca|banco|sustitutos|reservas|substitutes|bench|relevos)\b/.test(n)){if(cur)subs[cur]=true;else subs.h=subs.a=true;return}
+    if(/^(entrenador|tecnico|dt|director tecnico|manager|coach)\b/.test(n)){if(n.split(' ').length===1)skipNext=true;return}
+    const sd=x.length<40?sideOf(R,x):null;
+    if(sd&&(n===normName(sd==='h'?R.fx.h.name:R.fx.a.name)||n.split(' ').length<=3&&!find(x))){cur=sd;subs[sd]=false;return}
+    if(/^\d{1,2}$/.test(x)||/^[\d\s-]+$/.test(x)||x.length<3||x.split(' ').length>5)return;
+    const f=find(x.replace(/^\d{1,2}\s+/,'').replace(/\s*\(c\)$/i,''));
+    if(!f){if(/^[A-ZÁÉÍÓÚÑ]/.test(x)&&!/[.!?:]$/.test(x))miss.push(x);return}
+    if(seen.has(f.p.id))return;seen.add(f.p.id);cur=f.side;(subs[f.side]?res[f.side].bench:res[f.side].xi).push(f.p)});
+  return{res,miss}}
+function luPreview(){
+  const R=S.result,t=document.getElementById('luText').value,box=document.getElementById('luPrev');
+  if(!t.trim()){box.innerHTML='';return null}const P=parseLineups(R,t);
+  const col=(sd,nm)=>{const x=P.res[sd],ok=x.xi.length===11,gk=x.xi.filter(p=>p.isGK).length;
+    return`<div><b>${esc(nm)}</b> <span class="chip ${ok&&gk===1?'hi':'lo'}">${x.xi.length} titulares${gk!==1&&x.xi.length?` · ${gk} arqueros`:''}</span><ol>${x.xi.map(p=>`<li>${esc(p.name)}</li>`).join('')}</ol>${x.bench.length?`<small>Banca reconocida: ${x.bench.length}</small>`:''}</div>`};
+  box.innerHTML=`<div class="grid2">${col('h',R.fx.h.name)}${col('a',R.fx.a.name)}</div>
+    ${P.miss.length?`<p class="foot">No reconocí (no están en los datos recientes de StatsHub, o el nombre es muy distinto): ${esc([...new Set(P.miss)].slice(0,14).join(', '))}. Un titular sin datos no tendrá proyección individual.</p>`:''}
+    ${[P.res.h,P.res.a].some(x=>x.xi.length&&x.xi.length!==11)?'<p class="foot"><b>Revisa:</b> un equipo no tiene 11 titulares reconocidos. Si la casa los muestra en otro orden, copia solo la parte de los titulares de cada equipo.</p>':''}`;
+  return P}
+function openLu(){const R=S.result;if(!R)return;document.getElementById('luFor').textContent=R.fx.h.name+' vs '+R.fx.a.name;document.getElementById('luText').value='';document.getElementById('luPrev').innerHTML='';document.getElementById('luDialog').showModal()}
+document.getElementById('luText').addEventListener('input',luPreview);
+document.getElementById('luCancel').onclick=()=>document.getElementById('luDialog').close();
+document.getElementById('luDel').onclick=()=>{try{localStorage.removeItem('cj:mlu:'+S.result.fx.id)}catch(e){}document.getElementById('luDialog').close();S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis()};
+document.getElementById('luSave').onclick=()=>{const P=luPreview();if(!P)return;const R=S.result,O=store.get('cj:mlu:'+R.fx.id)||{};
+  [['h',R.fx.h.id],['a',R.fx.a.id]].forEach(([sd,id])=>{const x=P.res[sd];if(x.xi.length>=9)O[id]={xi:x.xi.map(p=>p.id),src:'Betano',ts:Date.now(),nm:Object.fromEntries(x.xi.map(p=>[p.id,[p.name,p.pos]]))}});
+  if(![P.res.h,P.res.a].some(x=>x.xi.length>=9)){document.getElementById('luPrev').insertAdjacentHTML('afterbegin','<div class="msg err">No reconocí al menos 9 titulares de ningún equipo.</div>');return}
+  store.set('cj:mlu:'+R.fx.id,O);document.getElementById('luDialog').close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis()};
 function openOdds(){
   const fx=S.result.fx;
   document.getElementById('oddsFor').textContent=`${fx.h.name} vs ${fx.a.name}`;

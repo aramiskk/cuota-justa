@@ -1600,17 +1600,55 @@ function subNote(l){
   return`Cambio oficial: sale en ${S.n} de ${S.starts} partidos (~min ${Math.round(S.avgMin)}); suele entrar ${r.name} (${r.n} ${r.n===1?'vez':'veces'}, ${f1(r.sh/r.n)} remates).`;
 }
 const legTxt=l=>`${l.p.name}: ${l.k}+ ${MARKETS[l.mk].unit}`;
+/* ===== Apuestas recomendadas: proyecciones del modelo + cuotas reales importadas =====
+   1) Probabilidad del mercado sin margen: con las dos caras del mercado (más/menos, sí/no, 1X2) se reparte el margen;
+      en props de jugadores (una sola cara) se asume un margen de 8%.
+   2) Probabilidad conservadora = 65% modelo + 35% mercado: el modelo puede equivocarse y la casa sabe cosas que no vemos.
+   3) Se recomienda solo si con esa probabilidad conservadora la cuota deja ventaja (≥ 4%), la cuota está entre 1,30 y 5
+      y el modelo da al menos 40%. Una apuesta por mercado (sin más y menos a la vez), ordenadas por ventaja ajustada al riesgo. */
+const REC={minOdd:1.30,maxOdd:5,minP:.40,minEdge:.04,wModel:.65,maxRatio:2};
+function recommendBets(R,OL){
+  const out=[],TL=R.TL||[],P=R.proj,f1x=x=>x.toFixed(1).replace('.',',');
+  const pairQ=t=>{const[f,x]=t.key.split(':');let set=null;
+    if(/^(.+)([OU])$/.test(f)){const m=f.match(/^(.+)([OU])$/),o=TL.find(y=>y.book===t.book&&y.key===m[1]+(m[2]==='O'?'U':'O')+':'+x);if(o)set=[t.odd,o.odd]}
+    else if(f==='btts'){const o=TL.find(y=>y.book===t.book&&y.key==='btts:'+(x==='y'?'n':'y'));if(o)set=[t.odd,o.odd]}
+    else if(f==='res'){const r=['h','d','a'].map(k=>TL.find(y=>y.book===t.book&&y.key==='res:'+k));if(r.every(Boolean))set=[t.odd,...r.filter(y=>y.key!==t.key).map(y=>y.odd)]}
+    if(!set)return 1/(t.odd*1.06);const inv=set.map(o=>1/o),sum=inv.reduce((a,b)=>a+b,0);return inv[0]/sum};
+  TL.forEach(t=>{if(t.odd<REC.minOdd||t.odd>REC.maxOdd||t.pr<REC.minP)return;const q=pairQ(t),pc=REC.wModel*t.pr+(1-REC.wModel)*q,edge=pc*t.odd-1;if(edge<REC.minEdge||t.pr>q*REC.maxRatio)return;
+    const[f,x]=t.key.split(':');let why='';const sb=/^(.+)[OU]$/.test(f)?splitBase(f.slice(0,-1)):null;
+    if(sb){const mu=muOf(R,sb.base,sb.side),u=sb.base==='k'?'tarjetas':SBASE[sb.base];if(mu!=null)why=`El modelo proyecta ${sb.base==='pa'?Math.round(mu):f1x(mu)} ${u}${sb.side?' de '+(sb.side==='h'?R.fx.h.name:R.fx.a.name):''}; la línea es ${String(+x-.5).replace('.',',')}.`}
+    else if(f==='res'||f==='dc')why=`Modelo: ${R.fx.h.name} ${pct(R.pH)}, empate ${pct(R.pD)}, ${R.fx.a.name} ${pct(R.pA)}; goles esperados ${f1x(R.lamH)}–${f1x(R.lamA)}.`;
+    else if(f==='btts')why=`Goles esperados ${f1x(R.lamH)}–${f1x(R.lamA)}.`;
+    out.push({kind:'team',fam:f.replace(/[OU]$/,''),label:t.label,book:t.book,odd:t.odd,pr:t.pr,q,pc,edge,why,key:t.key})});
+  (OL&&OL.legs||[]).forEach(l=>{if(l.odd<REC.minOdd||l.odd>REC.maxOdd||l.pr<REC.minP||l.p.role==='Suplente'||l.p.noData)return;
+    const q=1/(l.odd*1.08),pc=REC.wModel*l.pr+(1-REC.wModel)*q,edge=pc*l.odd-1;if(edge<REC.minEdge||l.pr>q*REC.maxRatio)return;
+    const lam=(l.p.slotLam||l.p.lam)[l.mk],u=(MARKETS[l.mk]||{}).unit||'';
+    out.push({kind:'pl',fam:l.p.id+'|'+l.mk,label:legTxt(l),book:l.book,odd:l.odd,pr:l.pr,q,pc,edge,leg:l,why:`El modelo proyecta ${f1x(lam)} ${u} en ${Math.round(l.p.expMin||90)} minutos esperados${l.p.flags&&l.p.flags(l.mk)==='reg'?' y es regular en esa línea':''}.`})});
+  // una por mercado: la de mejor ventaja ajustada (Kelly × probabilidad)
+  const score=x=>x.edge/(x.odd-1)*Math.sqrt(x.pc),best=new Map();
+  out.forEach(x=>{const c=best.get(x.fam);if(!c||score(x)>score(c))best.set(x.fam,x)});
+  return[...best.values()].sort((a,b)=>score(b)-score(a)).slice(0,10).map(x=>({...x,conf:x.pc>=.6&&x.edge>=.08?'Alta':x.pc>=.5?'Media':'Moderada'}));
+}
+function blockRec(R,OL){
+  const L=recommendBets(R,OL);
+  return`<section class="block" id="recs"><h2>Apuestas recomendadas</h2>
+  <p class="sub">Cruzan las proyecciones del modelo con las cuotas reales importadas. Solo cuotas entre ${REC.minOdd.toFixed(2).replace('.',',')} y ${REC.maxOdd}, con ventaja aun usando una probabilidad conservadora (65% modelo, 35% lo que dice el mercado sin su margen). Una por mercado, ordenadas por ventaja ajustada al riesgo. Se descartan las que el modelo ve más del doble de probables que la casa: diferencias así suelen ser un dato que el modelo no tiene (lesión, rotación, rol) más que un error de la casa.</p>
+  ${L.length?`<ul class="picks">${L.map(x=>`<li><div><b>${esc(x.label)}</b> <span class="chip ${x.conf==='Alta'?'hi':x.conf==='Media'?'mid':'lo'}">Confianza ${x.conf.toLowerCase()}</span>
+    <small>${bookName(x.book)} paga <b>${x.odd.toFixed(2)}</b> · modelo ${pct(x.pr)} · mercado sin margen ${pct(x.q)} · conservadora ${pct(x.pc)} · ventaja ${x.edge>=0?'+':''}${Math.round(x.edge*100)}%. ${esc(x.why)}</small></div>${oddBtn(x.label,x.pr,0)}</li>`).join('')}</ul>`
+    :'<p class="foot">Con las cuotas importadas no hay apuestas que cumplan los criterios: o la casa paga lo justo, o la ventaja está en cuotas demasiado bajas o demasiado altas.</p>'}
+  </section>`;
+}
 function blockValue(R,OL){
   const best=new Map();
-  OL.legs.filter(l=>l.pr>=.5&&l.ev>=1.03&&l.p.role!=='Suplente').forEach(l=>{const key=l.p.id+l.mk+l.k,c=best.get(key);if(!c||l.odd>c.odd)best.set(key,l)});
+  OL.legs.filter(l=>l.pr>=.5&&l.ev>=1.03&&l.odd>=1.2&&l.p.role!=='Suplente').forEach(l=>{const key=l.p.id+l.mk+l.k,c=best.get(key);if(!c||l.odd>c.odd)best.set(key,l)});
   const tb=new Map();(R.TL||[]).filter(t=>t.pr>=.5&&t.ev>=1.03).forEach(t=>{const c=tb.get(t.key);if(!c||t.odd>c.odd)tb.set(t.key,t)});
   const tlist=[...tb.values()].sort((a,b)=>b.pr-a.pr).slice(0,12);
   const tOther=t=>(R.TL||[]).filter(x=>x.key===t.key&&x.book!==t.book).map(x=>`${bookName(x.book)} ${x.odd.toFixed(2)}`).join(', ');
   const list=[...best.values()].sort((a,b)=>b.pr-a.pr).slice(0,15);
   const others=l=>OL.legs.filter(x=>x.p.id===l.p.id&&x.mk===l.mk&&x.k===l.k&&x.book!==l.book).map(x=>`${bookName(x.book)} ${x.odd.toFixed(2)}`).join(', ');
-  return`<section class="block" id="value"><h2>Más probables con valor</h2>
-  <p class="sub">Apuestas con probabilidad estimada de 50% o más donde la casa paga más que la cuota justa. Se muestra la casa que mejor paga; entre paréntesis, la otra.</p>
-  ${R.TL&&R.TL.length?`<h3>Mercados del partido</h3>${tlist.length?`<ul class="picks">${tlist.map(t=>{const o=tOther(t);return`<li><div>${esc(t.label)}<small>${bookName(t.book)} paga ${t.odd.toFixed(2)}${o?` (${esc(o)})`:''}. Probabilidad ${pct(t.pr)}, cuota justa ${fair(t.pr)}, valor estimado +${Math.round((t.ev-1)*100)}%.</small></div>${oddBtn(t.label,t.pr,0)}</li>`}).join('')}</ul>`:'<p class="foot">Ningún mercado del partido de 50% o más tiene valor con estas cuotas.</p>'}<h3>Jugadores</h3>`:''}
+  return blockRec(R,OL)+`<section class="block" id="value"><h2>Jugadores más probables con valor</h2>
+  <p class="sub">Props de jugadores con probabilidad estimada de 50% o más, cuota de 1,20 o más y donde la casa paga más que la cuota justa. Se muestra la casa que mejor paga; entre paréntesis, la otra.</p>
+
   ${!OL.legs.length?'<p class="foot">Sin cuotas de jugadores importadas.</p>':list.length?`<ul class="picks">${list.map(l=>{const o=others(l);return`<li><div>${esc(legTxt(l))}${l.p.flags(l.mk)==='reg'?'<span class="tag reg">Regular</span>':''}
     ${flagTag(l)}<small>${bookName(l.book)} paga ${l.odd.toFixed(2)}${o?` (${esc(o)})`:''}. Probabilidad ${pct(l.pr)}, cuota justa ${fair(l.pr)}, valor estimado +${Math.round((l.ev-1)*100)}%.</small></div>${oddBtn(legTxt(l),l.pr,0)}</li>`}).join('')}</ul>`
     :'<p class="foot">Ninguna apuesta de alta probabilidad tiene valor con estas cuotas.</p>'}

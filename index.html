@@ -232,6 +232,7 @@ details.rdm>summary.rdmsum span::before{content:'▸';margin-right:.45em;display
 .lgrow input{accent-color:var(--sel);width:1rem;height:1rem;flex:none}.lgrow span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.lgrow span small{color:var(--muted);font-size:.75rem}.lgrow em,.lgrest em{margin-left:auto;font-style:normal;color:var(--muted);font-size:.8rem}
 .lgrest>summary{display:flex;align-items:center;padding:.55rem .4rem;cursor:pointer;font-weight:700;border-top:1px solid var(--line);margin-top:.3rem}
 .lgpop-f{display:flex;align-items:center;justify-content:space-between;padding:.6rem .9rem;border-top:1px solid var(--line)}
+.fx small.oddsin{color:var(--turf);font-weight:600}
 .fx small.comptag{font-weight:600;color:var(--turf);letter-spacing:.02em}
 .fx .ref{font-size:.78rem;opacity:.85}
 
@@ -2168,6 +2169,7 @@ function renderLeagues(){
   document.getElementById('leagues').innerHTML=`<button class="btn lgbtn lgcur" type="button" id="lgPick2">${lgBadge(LEAGUE_LN[cur.id]||cur.name)} <b>${esc(LEAGUE_LN[cur.id]||cur.name)}</b> <small>${esc(LEAGUE_LN[cur.id]?cur.name:'')}</small> ▾</button>`;
   document.getElementById('lgPick2').onclick=()=>openLgPop('pick');
 }
+function importedBooks(id){const b=new Set();try{const O=loadOdds(id);if(O&&O.casas)Object.keys(O.casas).forEach(k=>b.add(k));const M=loadMan(id);if(M)Object.keys(M).forEach(k=>{if(Object.values(M[k]||{}).some(x=>x&&Object.keys(x).length))b.add(k)});const T=loadTO(id);if(T)Object.keys(T).forEach(k=>{if(Object.keys(T[k]||{}).length)b.add(k)})}catch(e){}return[...b]}
 function fxState(D,f){const now=Date.now(),t=f.ts*1000;let r=null;if(f.arch||f.fin||t<now){try{r=realFor(f,D)}catch(e){}}
   return{r,st:r||f.fin||now>=t+135*60e3?'fin':t<=now?'live':'pre'}}
 function fxRow(D,f,SC,lg,tag){
@@ -2185,7 +2187,7 @@ function fxRow(D,f,SC,lg,tag){
         ${f.ref?`<small class="ref">Árbitro ${esc(f.ref.n)}${f.ref.lg&&f.ref.avg!=null?` <b class="refchip" title="Amarillas por partido esta temporada en ${esc(f.ref.comp||'esta competición')} (${f.ref.g} partidos), sin dejar que un partido atípico infle el promedio">${fmt2(refStats(f.ref,refLgAvg(D)).avg)}</b>`:''}</small>`:''}
         ${X.st!=='pre'&&(f.arch||f.fin)?`<small><span class="chip ${f.arch?'hi':'lo'}">${f.arch?'Con proyección previa':'Sin proyección previa'}</span></small>`:''}
         ${SC&&SC[f.id]&&SC[f.id].score>=12?`<small><span class="chip ${SC[f.id].level.c}">${SC[f.id].level.t} importar cuotas</span></small>`:''}
-        ${loadOdds(f.id)?'<small>Cuotas importadas</small>':''}
+        ${(()=>{const bk=importedBooks(f.id);return bk.length?`<small class="oddsin">✓ Cuotas importadas (${esc(bk.map(bookName).join(', '))})</small>`:''})()}
         ${!f.fin&&!f.arch?(()=>{try{return stakeChip(D,f)}catch(e){return''}})():''}
       </span><span class="go">Ver análisis →</span></button>`;
 }

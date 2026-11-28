@@ -810,14 +810,14 @@ window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addE
   var go=btn('Extraer',function(){var sel=boxes().filter(function(x){return x.checked}).map(function(x){return x.dataset.k});if(!sel.length)return;try{localStorage.setItem('cj-sel',JSON.stringify(sel))}catch(e){}run(sel)});
   $('cj-b').appendChild(go);
   /* Automático: busca qué ligas del catálogo juegan en la ventana y extrae solo esas */
-  var autoRun=async function(hours,groups,label){
+  var autoRun=async function(hours,groups,label,only){
     $('cj-b').style.display='none';say('Buscando qué ligas tienen partidos '+label+'…');
     var nowA=Math.floor(Date.now()/1000);if(hours==='hoy'){var e0=new Date();e0.setHours(23,59,59,0);hours=(e0.getTime()/1000-nowA)/3600}
     var RA=await J('/api/event/by-date?startOfDay='+nowA+'&endOfDay='+Math.ceil(nowA+hours*3600),true),AA=(RA&&RA.data)||[];
-    var lk=keys.filter(function(k){return groups.indexOf(GRP[k]||'rdm')>=0});
+    var lk=keys.filter(function(k){return groups.indexOf(GRP[k]||'rdm')>=0&&(!only||only.indexOf(k)>=0)});
     for(var q=0;q<lk.length;q++){var Lq=LG[lk[q]];if(Lq.rx&&!Lq._rs){var re=new RegExp(Lq.rx,'i'),h=AA.find(function(x){return x.categories&&x.categories.name===Lq.cat&&x.unique_tournaments&&re.test(x.unique_tournaments.name)});if(h){Lq.ut=h.unique_tournaments.id;Lq._rs=1}}}
     var sel=lk.filter(function(k){var L=LG[k],us=[L.ut].concat(L.cups||[],L.uts||[]);return AA.some(function(x){var t=+(x.events&&x.events.timeStartTimestamp);return x.events&&x.events.status==='notstarted'&&t>=nowA&&t<=nowA+hours*3600&&x.homeTeam&&(L.fem||x.homeTeam.gender!=='F'&&!badComp.test((x.tournaments&&x.tournaments.name)||''))&&us.indexOf(utOf(x))>=0})});
-    if(!sel.length){say('No encontré partidos de las ligas del extractor '+label+'.');$('cj-b').style.display='flex';return}
+    if(!sel.length){say('No encontré partidos '+(only?'de las ligas marcadas ':'de las ligas del extractor ')+label+'.');$('cj-b').style.display='flex';return}
     boxes().forEach(function(x){x.checked=sel.indexOf(x.dataset.k)>=0});sync();
     run(sel);
   };
@@ -826,7 +826,12 @@ window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addE
   var a2=btn('Todo lo de los próximos 2 días',function(){autoRun(48,ALLG,'en los próximos 2 días')});
   [a1,a2].forEach(function(b){b.style.padding='11px 8px';b.style.fontSize='15px'});a1.style.background='#2B5C8A';
   var a3=btn('Todos los partidos de hoy',function(){autoRun('hoy',ALLG,'hoy')});a3.style.background='#4E7A63';
-  top.appendChild(a1);top.appendChild(a2);top.appendChild(a3);
+  var row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px';
+  var a4=btn('Próxima hora: solo principales',function(){autoRun(1,['pri'],'en la próxima hora')});a4.style.background='#3D6E9A';a4.style.fontSize='13px';
+  var a5=btn('Próxima hora: ligas marcadas',function(){var ks=boxes().filter(function(x){return x.checked}).map(function(x){return x.dataset.k});if(!ks.length){say('Marca abajo las ligas (por ejemplo, del resto del mundo) y vuelve a pulsar este botón.');return}autoRun(1,ALLG,'en la próxima hora',ks)});
+  a5.style.background='#3D6E9A';a5.style.fontSize='13px';a5.title='Busca partidos de la próxima hora solo en las ligas que marques abajo, de cualquier grupo.';
+  row.appendChild(a4);row.appendChild(a5);
+  top.appendChild(a1);top.appendChild(row);top.appendChild(a2);top.appendChild(a3);
   var sep=document.createElement('div');sep.textContent='O elige ligas:';sep.style.cssText='font-weight:600;margin-top:4px';top.appendChild(sep);
   $('cj-b').insertBefore(top,$('cj-b').firstChild);
   lst.addEventListener('change',function(e){if(e.target.dataset.g){var v=e.target.checked;boxes().forEach(function(x){if(x.dataset.gg===e.target.dataset.g)x.checked=v});sync()}});

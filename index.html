@@ -1437,8 +1437,11 @@ function manualLegs(R){
 function pasteMarket(t){t=normName(t);if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
 const TEAM_HDR=/^(resultado|1x2|doble oportunidad|ambos (equipos )?marcan|goles|total de goles|m[aá]s\/menos|h[aá]ndicap|tarjetas|c[oó]rners|saques de esquina|marcador|descanso|primer tiempo|segundo tiempo|ganador|empate apuesta|resultado final|medio tiempo|apuestas? especiales|populares|minuto|tiros totales|remates totales|total de remates|total de tiros)/i;
 /* ---- Pegado de varios mercados (Betano "Populares"/"Jugadores", bet365) ---- */
-function sideOf(R,t){const n=normName(t),tok=x=>normName(x).split(' ').filter(w=>w.length>=4&&!/^(club|futbol|football|city|united|sporting|deportivo|athletic|atletico|real)$/.test(w));
-  const hh=tok(R.fx.h.name).some(w=>n.includes(w))||n.includes(normName(R.fx.h.name)),aa=tok(R.fx.a.name).some(w=>n.includes(w))||n.includes(normName(R.fx.a.name));return hh&&!aa?'h':aa&&!hh?'a':null}
+/* ¿De qué equipo habla un texto? Solo cuentan las palabras que distinguen a un equipo del otro
+   (en Manchester City vs Manchester United, "manchester" no sirve). Sin coincidencia clara devuelve null. */
+function sideOf(R,t){const n=' '+normName(t)+' ',tok=x=>normName(x).split(' ').filter(w=>w.length>=3&&!/^(club|futbol|football|sporting|deportivo|athletic|atletico|real|fc|cf|sc|ac|cd|ud|sd)$/.test(w));
+  const H=tok(R.fx.h.name),A=tok(R.fx.a.name),Hd=H.filter(w=>!A.includes(w)),Ad=A.filter(w=>!H.includes(w)),has=w=>n.includes(' '+w+' ')||w.length>=5&&n.includes(' '+w.slice(0,5));
+  const hh=n.includes(' '+normName(R.fx.h.name)+' ')||Hd.some(has),aa=n.includes(' '+normName(R.fx.a.name)+' ')||Ad.some(has);return hh&&!aa?'h':aa&&!hh?'a':null}
 /* Tipo de mercado según su título. Devuelve {k} con: 1x2, dc, btts, ou (con fam), player (con mk) o skip */
 function hdrKind(R,t){
   const x=t.trim(),n=normName(x);if(!x||x.length>70||/\d[.,]\d/.test(x)||/^\d/.test(x)||/[.!?]$/.test(x))return null;
@@ -1454,8 +1457,12 @@ function hdrKind(R,t){
   if(/^(tiros|remates|disparos)( del jugador| de jugador)?$/.test(n)||/^(tiros|remates|disparos) del jugador/.test(n)&&!/arco|puerta/.test(n))return{k:'player',mk:'sh'};
   if(/^(tiros|remates|disparos) (al arco|a puerta)( del jugador)?$/.test(n)||/(al arco|a puerta) del jugador/.test(n))return{k:'player',mk:'on'};
   const KW=/gol|corner|esquina|tarjeta|tiros|remates|disparos|faltas|fueras de juego|offside|saques de meta|saques de banda|laterales|pases|tackles|entradas/;
-  if(KW.test(n)&&(/mas ?\/ ?menos|mas menos|total/.test(n)||/^(goles|corners|tarjetas)/.test(n)||sideOf(R,x))){
-    const sd=sideOf(R,x.replace(/goles|c[oó]rners|tarjetas|tiros|remates|totales?|m[aá]s\/menos|faltas|cometidas|fueras de juego|saques de (meta|banda)|pases|tackles|entradas|al arco|a puerta|de/gi,''));
+  // lo que queda del título al quitar las palabras del mercado: si queda algo, es el nombre de un equipo
+  const STOPW=new Set('goles gol corners corner saques saque esquina tarjetas tarjeta amarillas tiros tiro remates remate disparos disparo totales total mas menos faltas falta cometidas fueras fuera juego offsides offside meta banda laterales pases tackles entradas al arco puerta a de del el en la los las partido equipo y o'.split(' '));
+  const rest=n.split(' ').filter(w=>w&&!STOPW.has(w)).join(' ');
+  if(KW.test(n)&&(/mas ?\/ ?menos|mas menos|total/.test(n)||/^(goles|corners|tarjetas)/.test(n)||rest)){
+    const sd=rest?sideOf(R,rest):null;
+    if(rest&&!sd)return{k:'skip',unk:1};
     const base=/faltas/.test(n)?'fo':/fueras de juego|offside/.test(n)?'of':/saques de meta/.test(n)?'gkk':/saques de banda|laterales/.test(n)?'ti':/pases/.test(n)?'pa':/tackles|entradas/.test(n)?'tkl':
       /gol/.test(n)?'g':/corner|esquina/.test(n)?'c':/tarjeta/.test(n)?'k':/(tiros|remates|disparos).*(arco|puerta)/.test(n)?'o':/tiros|remates|disparos/.test(n)?'s':null;
     if(!base)return{k:'skip'};
@@ -1520,7 +1527,7 @@ function parsePastedAll(R,txt,mkSel){
     if(!P.rows.length&&g.alt&&g.t.some(x=>/^(m[aá]s de|menos)\s*\d+[.,]5$/i.test(x))){tm.push({k:'ou',fam:g.alt,t:g.t});return}
     P.rows.forEach(r=>rows.push({...r,mk:g.mk}));P.miss.forEach(m=>miss.add(m));if(P.rows.length&&!mks.includes(g.mk))mks.push(g.mk)});
   tm.forEach(g=>parseTeamSeg(R,g).forEach(t=>{const pr=teamProb(R,t.key);if(pr!=null&&!team.some(y=>y.key===t.key))team.push({...t,pr,label:teamKeyLabel(R,t.key)})}));
-  return{mk:mks.length?mks.join(','):(team.length?'team':null),multi:true,rows,team,miss:[...miss],skipped:segs.filter(g=>g.k==='skip'&&g.t[0]).map(g=>g.t[0])};
+  return{mk:mks.length?mks.join(','):(team.length?'team':null),multi:true,rows,team,miss:[...miss],skipped:segs.filter(g=>g.k==='skip'&&!g.unk&&g.t[0]).map(g=>g.t[0]),unk:segs.filter(g=>g.unk&&g.t.length>1).map(g=>g.t[0])};
 }
 function parsePasted(R,txt,mkSel){
   const find=playerFinder(R),TOK=/(\d{1,2}\s*\+|(?:m[aá]s de|menos de|mais de|over|under)\s*\d{1,2}[.,]5|\d{1,3}[.,]\d{1,3})(?![\d])/i;
@@ -3056,7 +3063,7 @@ function pastePreview(){
   const TT=P.team||[],vt=(pr,o)=>{const ev=pr*o;return`<td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td>`};
   box.innerHTML=`<p class="foot">Encontré <b>${P.rows.length}</b> cuotas de jugadores${P.rows.length?' ('+P.mk.split(',').filter(m=>ML[m]).map(m=>ML[m]).join(', ')+')':''} y <b>${TT.length}</b> del partido. Revisa que coincidan con la página antes de importar:</p>
   ${TT.length?`<div class="wrap"><table><tr><th>Mercado del partido</th><th>Cuota</th><th>Modelo</th><th>Valor</th></tr>${TT.map(t=>`<tr><td>${esc(t.label)}</td><td>${t.odd.toFixed(2)}</td><td>${pct(t.pr)}</td>${vt(t.pr,t.odd)}</tr>`).join('')}</table></div>`:''}
-  ${!P.rows.length?'':`<div class="wrap"><table><tr><th>Jugador</th><th>Mercado</th><th>Línea</th><th>Cuota</th><th>Modelo</th><th>Valor</th></tr>${P.rows.map(r=>{const ev=r.pr*r.odd;return`<tr><td>${esc(r.f.p.name)}</td><td>${ML[r.mk]}</td><td>${r.k}+</td><td>${r.odd.toFixed(2)}</td><td>${pct(r.pr)}</td><td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td></tr>`}).join('')}</table></div>`}${P.miss.length?`<p class="foot">Sin coincidencia en este partido (se ignoran): ${esc(P.miss.slice(0,10).join(', '))}.</p>`:''}${P.skipped&&P.skipped.length?`<p class="foot">Mercados copiados que no se importan (el modelo no los calcula): ${esc([...new Set(P.skipped)].slice(0,8).join(', '))}.</p>`:''}`;
+  ${!P.rows.length?'':`<div class="wrap"><table><tr><th>Jugador</th><th>Mercado</th><th>Línea</th><th>Cuota</th><th>Modelo</th><th>Valor</th></tr>${P.rows.map(r=>{const ev=r.pr*r.odd;return`<tr><td>${esc(r.f.p.name)}</td><td>${ML[r.mk]}</td><td>${r.k}+</td><td>${r.odd.toFixed(2)}</td><td>${pct(r.pr)}</td><td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td></tr>`}).join('')}</table></div>`}${P.miss.length?`<p class="foot">Sin coincidencia en este partido (se ignoran): ${esc(P.miss.slice(0,10).join(', '))}.</p>`:''}${P.unk&&P.unk.length?`<p class="foot"><b>No reconocí de qué equipo son</b> (se ignoran para no confundirlos con el total del partido): ${esc([...new Set(P.unk)].slice(0,8).join(', '))}.</p>`:''}${P.skipped&&P.skipped.length?`<p class="foot">Mercados copiados que no se importan (el modelo no los calcula): ${esc([...new Set(P.skipped)].slice(0,8).join(', '))}.</p>`:''}`;
   return P;
 }
 ['input','change'].forEach(ev=>{document.getElementById('oddsText').addEventListener(ev,pastePreview);document.getElementById('pMk').addEventListener(ev,pastePreview)});
@@ -3068,7 +3075,7 @@ document.getElementById('oddsSave').addEventListener('click',()=>{
     const book=document.getElementById('pCasa').value,R=S.result,M=loadMan(R.fx.id)||{};store.set('cj:pcasa',book);
     M[book]=M[book]||{};const fresh=new Set();P.rows.forEach(r=>{const pid=String(r.f.p.id),mm=M[book][r.mk]=M[book][r.mk]||{},key=r.mk+'|'+pid;if(!fresh.has(key)){mm[pid]={};fresh.add(key)}mm[pid][r.k]=r.odd});
     if(P.rows.length)saveMan(R.fx.id,M);
-    if(P.team&&P.team.length){const TO=loadTO(R.fx.id)||{};TO[book]=TO[book]||{};P.team.forEach(t=>TO[book][t.key]=t.odd);store.set('cj:todds:'+R.fx.id,TO)}odlg.close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis();const v=document.getElementById('value');if(v)v.scrollIntoView({block:'start'});return}
+    if(P.team&&P.team.length){const TO=loadTO(R.fx.id)||{};TO[book]=TO[book]||{};const fams=new Set(P.team.map(t=>t.key.split(':')[0]));Object.keys(TO[book]).forEach(k=>{if(fams.has(k.split(':')[0]))delete TO[book][k]});P.team.forEach(t=>TO[book][t.key]=t.odd);store.set('cj:todds:'+R.fx.id,TO)}odlg.close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis();const v=document.getElementById('value');if(v)v.scrollIntoView({block:'start'});return}
   try{
     const O=parseOdds(document.getElementById('oddsText').value),R=S.result;
     const test=oddsLegs(R,O);

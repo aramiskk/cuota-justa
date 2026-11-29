@@ -1716,7 +1716,8 @@ function realDreams(R,OL,book,opt){
     for(let i=start;i<legs.length;i++){
       const L=legs[i];
       if(stack.some(j=>legs[j].p.id===L.p.id&&legs[j].mk===L.mk))continue;
-      if(stack.filter(j=>legs[j].p.id===L.p.id).length>=2)continue;
+      // un solo mercado por jugador: Betano no suma en Crear apuesta dos selecciones del mismo jugador (remates y remates al arco)
+      if(stack.some(j=>legs[j].p.id===L.p.id))continue;
       if(ps[i]<=0)continue;
       const cur=ands[depth]||(ands[depth]=new Uint32Array(W)),prev=depth?ands[depth-1]:null,d=B[i].d90;
       for(let w=0;w<W;w++)cur[w]=prev?prev[w]&d[w]:d[w];

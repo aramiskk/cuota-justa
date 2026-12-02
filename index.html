@@ -215,7 +215,8 @@ details.rdm>summary{cursor:pointer;list-style:none}details.rdm>summary::-webkit-
 .switch input{position:absolute;opacity:0;width:1px;height:1px}.switch span{width:2.3rem;height:1.3rem;border-radius:1rem;background:var(--line);position:relative;transition:background .15s;flex:none}
 .switch span::after{content:'';position:absolute;top:.15rem;left:.15rem;width:1rem;height:1rem;border-radius:50%;background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
 .switch input:checked+span{background:var(--sel)}.switch input:checked+span::after{transform:translateX(1rem)}.switch input:focus-visible+span{outline:2px solid var(--sel);outline-offset:2px}
-.lgcard{margin-bottom:.9rem;overflow:hidden}.lghead{display:flex;align-items:center;gap:.55rem;padding:.75rem .9rem}.lghead b{font-size:1rem}.lghead small{color:var(--muted)}.lghead .cnt{margin-left:auto;color:var(--muted);font-size:.8rem}
+.lgcard{margin-bottom:.9rem;overflow:hidden}.lghead{display:flex;align-items:center;gap:.55rem;padding:.75rem .9rem;cursor:pointer;list-style:none}.lghead::-webkit-details-marker{display:none}
+.lghead .chev{width:.55rem;height:.55rem;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 .2rem 0 .4rem;transition:transform .15s}details.lgcard:not([open]) .lghead .chev{transform:rotate(-45deg)}details.lgcard:not([open]) .lghead{border-bottom:0}.lghead b{font-size:1rem}.lghead small{color:var(--muted)}.lghead .cnt{margin-left:auto;color:var(--muted);font-size:.8rem}
 .lgbadge{display:inline-grid;place-items:center;width:1.45rem;height:1.45rem;border-radius:.35rem;font-weight:800;font-size:.78rem;color:#fff;background:hsl(var(--h) 45% 38%);flex:none}
 .fx time.live{color:#1f8a4c;background:rgba(31,138,76,.14);font-size:.68rem;white-space:nowrap;padding:.35rem .15rem;letter-spacing:.04em;text-transform:uppercase}
 .fx time.fin{color:var(--muted);font-size:.78rem;letter-spacing:.06em}
@@ -232,6 +233,9 @@ details.rdm>summary.rdmsum span::before{content:'▸';margin-right:.45em;display
 .lgrow input{accent-color:var(--sel);width:1rem;height:1rem;flex:none}.lgrow span{display:flex;flex-direction:column;line-height:1.2;min-width:0}.lgrow span small{color:var(--muted);font-size:.75rem}.lgrow em,.lgrest em{margin-left:auto;font-style:normal;color:var(--muted);font-size:.8rem}
 .lgrest>summary{display:flex;align-items:center;padding:.55rem .4rem;cursor:pointer;font-weight:700;border-top:1px solid var(--line);margin-top:.3rem}
 .lgpop-f{display:flex;align-items:center;justify-content:space-between;padding:.6rem .9rem;border-top:1px solid var(--line)}
+.bblegs{margin:.35rem 0 .3rem;padding-left:1.1rem}.bblegs li{margin:.1rem 0}.bblegs small{display:inline!important;color:var(--muted)}
+.biglist{display:grid;gap:.2rem;max-height:22rem;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:.4rem;margin:.6rem 0}
+.lghead{color:var(--ink)}
 .fx small.oddsin{color:var(--turf);font-weight:600}
 .fx small.comptag{font-weight:600;color:var(--turf);letter-spacing:.02em}
 .fx .ref{font-size:.78rem;opacity:.85}
@@ -677,7 +681,7 @@ window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addE
         ((P&&P.data)||[]).forEach(function(x){var s=x.player_statistics_event||{},e=x.events||{},tm=x.homeTeam&&x.homeTeam.id===s.teamId?x.homeTeam:x.awayTeam;
           if(!tm||tm.national||!(s.minutesPlayed>0))return;
           var ts=+e.timeStartTimestamp;
-          rows.push([ts,s.minutesPlayed,s.shots||0,s.onTargetScoringAttempt||0,s.totalTackle||0,s.saves||0]);
+          rows.push([ts,s.minutesPlayed,s.shots||0,s.onTargetScoringAttempt||0,s.totalTackle||0,s.saves||0,s.fouls||0,s.wasFouled||0]);
           if(ts>cts){cts=ts;club={id:tm.id,n:tm.name}}
           var u=e.uniqueTournamentId;if(u&&u!==7&&u!==679&&u!==17015)cnt[u]=(cnt[u]||0)+1;
         });
@@ -705,7 +709,7 @@ window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addE
       var evset=new Set(matches.map(function(m){return m.id})),players={};
       ((t.q&&t.q.data)||[]).forEach(function(p){
         var g={};
-        Object.values(p.stats||{}).forEach(function(s){if(evset.has(s.eventId)&&s.minutesPlayed>0)g[s.eventId]=[s.minutesPlayed,s.shots||0,s.onTargetScoringAttempt||0,s.totalTackle||0,s.saves||0,s.substitutedIn||0,s.substitutedOut||0]});
+        Object.values(p.stats||{}).forEach(function(s){if(evset.has(s.eventId)&&s.minutesPlayed>0)g[s.eventId]=[s.minutesPlayed,s.shots||0,s.onTargetScoringAttempt||0,s.totalTackle||0,s.saves||0,s.substitutedIn||0,s.substitutedOut||0,s.fouls||0,s.wasFouled||0]});
         if(Object.keys(g).length)players[p.id]={n:p.name,p:p.position,g:g};
       });
       out.teams[id]={name:name,matches:matches,players:players,dom:NT?null:dom?{ut:dom.ut,n:dom.n}:null};
@@ -894,11 +898,16 @@ function homeAdv(D){return D&&D.nt?(isAfr(D)?HOME_AFR:HOME_NT):HOME_CLUB}
 const HOME_NEUTRAL={g:[1,1],sh:[1,1],cor:[1,1],cards:[1,1],elo:0};
 function teamLevel(D,tid,cup){const def=cup?.45:LEVEL_DEFAULT,d=D.teams[tid]&&D.teams[tid].dom;if(!d)return{f:def,n:'liga desconocida',known:false};const f=LEVELS[d.ut];return{f:f||def,n:d.n,known:!!f}}
 const TZ='America/Santiago';
+const TOP5=['premier','laliga','seriea','bundesliga','ligue1'];
+/* Mercados de entradas y faltas de jugadores: solo en las 5 grandes ligas (donde Betano los ofrece) y con datos */
+const plMkOK=(R,mk)=>!['tk','fo','fd'].includes(mk)||(TOP5.includes(R.lg||(S.league))&&(mk==='tk'||[...(R.hPl||[]),...(R.aPl||[])].some(p=>p.lam&&p.lam[mk]!=null)));
 const MARKETS={
   sh:{label:'Remates',lines:[1,2,3,4,5],unit:'remates'},
   on:{label:'Remates al arco',lines:[1,2,3,4],unit:'remates al arco'},
   tk:{label:'Entradas',lines:[1,2,3],unit:'entradas'},
-  sv:{label:'Atajadas',lines:[2,3,4,5],unit:'atajadas'}
+  sv:{label:'Atajadas',lines:[2,3,4,5],unit:'atajadas'},
+  fo:{label:'Faltas cometidas',lines:[1,2,3],unit:'faltas cometidas',top5:1},
+  fd:{label:'Faltas recibidas',lines:[1,2,3],unit:'faltas recibidas',top5:1}
 };
 const S={league:'bundesliga',D:null,sel:null,N:6,alpha:1.5,market:'sh',calc:null,result:null,view:'match',
   dream:{minOdds:20,minP:.02,sizes:'23',mk:{sh:true,on:true,tk:false}},
@@ -956,7 +965,7 @@ function teamGames(D,tid,before){
   return t.matches.filter(m=>!before||m.ts<before).sort((a,b)=>b.ts-a.ts).map(m=>{
     const s=m.st||{},o=m.os||{},has=s.sh!=null&&o.sh!=null,z=v=>has?(v??0):null,xi=m.xi||[];
     const players=Object.entries(t.players).filter(([,p])=>p.g[m.id]).map(([pid,p])=>{const g=p.g[m.id],id=+pid;
-      return{id,name:p.n,pos:p.p,min:g[0],sh:g[1],on:g[2],tk:g[3],sv:g[4],subIn:g[5]||0,subOut:g[6]||0,sub:xi.length?!xi.includes(id):(g[6]?true:g[0]<45)}});
+      return{id,name:p.n,pos:p.p,min:g[0],sh:g[1],on:g[2],tk:g[3],sv:g[4],subIn:g[5]||0,subOut:g[6]||0,fo:g.length>7?g[7]:null,fd:g.length>8?g[8]:null,sub:xi.length?!xi.includes(id):(g[6]?true:g[0]<45)}});
     return{id:m.id,date:m.ts*1000,isHome:m.home,opp:m.opp,oppName:m.oppName,gf:m.gf,ga:m.ga,prev:!!m.prev,has,
       sh:z(s.sh),sot:z(s.sot),sha:z(o.sh),sota:z(o.sot),
       xg:s.xg??(has?proxyXG(s.sh,s.sot):null),xga:o.xg??(has?proxyXG(o.sh,o.sot):null),xgReal:s.xg!=null,
@@ -982,14 +991,14 @@ function playerModel(games,teamProj,ownPoss,nextXI,nextConf,nextNames,club){
   const fSh=clamp(teamProj.sh/teamSh,.6,1.5),fOn=clamp(teamProj.sot/teamOn,.6,1.5);
   const fTk=clamp((100-teamProj.poss)/(100-(ownPoss||50)),.8,1.25);
   const CW=.5,CI={sh:2,on:3,tk:4,sv:5};
-  const cStat=id=>{const p=club&&club[id];if(!p||!p.c||!p.c.length)return null;const r=p.c.slice(0,8),o={min:0,sh:0,on:0,tk:0,sv:0,n:r.length,club:p.club,rows:r};
-    r.forEach(x=>{o.min+=x[1];o.sh+=x[2];o.on+=x[3];o.tk+=x[4];o.sv+=x[5]});return o.min>0?o:null};
+  const cStat=id=>{const p=club&&club[id];if(!p||!p.c||!p.c.length)return null;const r=p.c.slice(0,8),o={min:0,sh:0,on:0,tk:0,sv:0,fo:0,fd:0,n:r.length,club:p.club,rows:r};
+    r.forEach(x=>{o.min+=x[1];o.sh+=x[2];o.on+=x[3];o.tk+=x[4];o.sv+=x[5];o.fo+=x[6]||0;o.fd+=x[7]||0});return o.min>0?o:null};
   const map=new Map();
   games.forEach((g,i)=>g.players.forEach(p=>{
     if(!map.has(p.id))map.set(p.id,{id:p.id,name:p.name,pos:p.pos,games:[]});
     let rep=null;
     if(!p.sub&&p.subIn){const r=g.players.find(x=>x.id===p.subIn);if(r)rep={id:r.id,name:r.name,pos:r.pos,sh:r.sh,on:r.on,min:r.min}}
-    map.get(p.id).games.push({i,min:p.min,sub:p.sub,sh:p.sh,on:p.on,tk:p.tk,sv:p.sv,rep});
+    map.get(p.id).games.push({i,min:p.min,sub:p.sub,sh:p.sh,on:p.on,tk:p.tk,sv:p.sv,fo:p.fo,fd:p.fd,rep});
   }));
   const out=[];
   map.forEach(e=>{
@@ -1009,6 +1018,10 @@ function playerModel(games,teamProj,ownPoss,nextXI,nextConf,nextNames,club){
     const ntCmp=k=>{if(!cs||totMin<180||cs.min<270)return null;const nt=apps.reduce((s,x)=>s+x[k],0)/totMin*90,cl=cs[k]/cs.min*90;if(Math.abs(nt-cl)<({sh:.6,on:.35,tk:.7}[k]||9))return null;return{r:cl>0?nt/cl:9,nt,cl,club:cs.club&&cs.club.n}};
     const isGK=e.pos==='G';
     const lam={sh:rate('sh')*expMin/90*fSh,on:rate('on')*expMin/90*fOn,tk:rate('tk')*expMin/90*fTk,sv:0};
+    // faltas cometidas / recibidas: solo con datos (extraídos con la versión nueva) y ajustadas por cuántas faltas se esperan en el partido
+    const hasF=apps.filter(x=>x.fo!=null).length>=3;
+    if(hasF){const fa=apps.filter(x=>x.fo!=null),m=fa.reduce((s,x)=>s+x.min,0)||1,rk=k=>{let n=0,d=0;fa.forEach((x,j)=>{const w=Math.pow(.9,j);n+=w*x[k];d+=w*x.min});return(n+.5*30/90*(k==='fo'?1.1:1.1))/(d+30)*90};
+      lam.fo=rk('fo')*expMin/90*(teamProj.foF||1);lam.fd=rk('fd')*expMin/90*(teamProj.fdF||1)}
     if(isGK){const own=rate('sv')*expMin/90;lam.sv=role==='Titular'?.6*teamProj.saves+.4*own:own}
     const rel=(role==='Suplente'?apps:starts.length?starts:apps).slice().sort((a,b)=>a.i-b.i);
     const seq=k=>apps.slice().sort((a,b)=>a.i-b.i).map(x=>(x.sub?x[k]+'†':String(x[k])));
@@ -1017,10 +1030,10 @@ function playerModel(games,teamProj,ownPoss,nextXI,nextConf,nextNames,club){
       if(rel.length>=3&&mx>=Math.max(4,3*mid))return'irr';
       if(rel.length>=3&&v.every(x=>x>=1))return'reg';return'';
     };
-    const wEmp=k=>.35*clamp(1-Math.abs(Math.log(k==='sh'?fSh:k==='on'?fOn:k==='tk'?fTk:1))*1.5,.3,1);
+    const wEmp=k=>.35*clamp(1-Math.abs(Math.log(k==='sh'?fSh:k==='on'?fOn:k==='tk'?fTk:k==='fo'?(teamProj.foF||1):k==='fd'?(teamProj.fdF||1):1))*1.5,.3,1);
     const prob=(k,line)=>{
-      const m=pAtLeast(lam[k],line);
-      if(rel.length>=4){const emp=rel.filter(x=>x[k]>=line).length/rel.length,w=wEmp(k);return clamp((1-w)*m+w*emp,.01,.99)}
+      if(lam[k]==null)return 0;const m=pAtLeast(lam[k],line);const rr=rel.filter(x=>x[k]!=null);
+      if(rr.length>=4){const emp=rr.filter(x=>x[k]>=line).length/rr.length,w=wEmp(k);return clamp((1-w)*m+w*emp,.01,.99)}
       return m;
     };
     const hist=k=>apps.slice().sort((a,b)=>a.i-b.i).filter(x=>x.min>=45).map(x=>x[k]);
@@ -1042,8 +1055,8 @@ function playerModel(games,teamProj,ownPoss,nextXI,nextConf,nextNames,club){
       });
     }
     const probSlot=(k,line)=>{
-      const m=pAtLeast(slotLam[k],line);
-      if(rel.length>=4){const emp=rel.filter(x=>x[k]>=line).length/rel.length,w=wEmp(k);return clamp((1-w)*m+w*emp,.01,.99)}
+      if(slotLam[k]==null)return 0;const m=pAtLeast(slotLam[k],line);
+      if(rel.length>=4&&rel.every(x=>x[k]!=null)){const emp=rel.filter(x=>x[k]>=line).length/rel.length,w=wEmp(k);return clamp((1-w)*m+w*emp,.01,.99)}
       return m;
     };
     out.push({id:e.id,name:e.name,pos:e.pos,isGK,role,roleLabel:roleLabel||role,expMin,lam,slotLam,seq,flags,prob,probSlot,hist,subP,ntCmp,clubMin:cs?cs.min:0,base});
@@ -1266,6 +1279,7 @@ function analyzeData(D,fx){
   proj.h.cards=Math.sqrt(hP.cards*aP.cardsa)*HA.cards[0];proj.a.cards=Math.sqrt(aP.cards*hP.cardsa)*HA.cards[1];
   // faltas, fueras de juego, saques, pases, entradas: lo que hace cada equipo cruzado con lo que permite el rival (solo con 3+ partidos con el dato en ambos)
   proj.x={};XST.forEach(k=>{if(hP['n_'+k]>=3&&aP['n_'+k]>=3){proj.h[k]=Math.sqrt(hP[k]*aP[k+'a']);proj.a[k]=Math.sqrt(aP[k]*hP[k+'a']);proj.x[k]=1}});
+  if(proj.x.fo){proj.h.foF=clamp(proj.h.fo/hP.fo,.75,1.35);proj.a.foF=clamp(proj.a.fo/aP.fo,.75,1.35);proj.h.fdF=clamp(proj.a.fo/hP.foa,.75,1.35);proj.a.fdF=clamp(proj.h.fo/aP.foa,.75,1.35)}
   let refF=null,refLA=null;
   if(fx.ref&&fx.ref.ys&&fx.ref.lg&&fx.ref.g>0&&fx.ref.avg!=null){
     refLA=refLgAvg(D);const rs=refStats(fx.ref,refLA);
@@ -1288,7 +1302,7 @@ function analyzeData(D,fx){
   proj.h.saves=Math.max(.3,proj.a.sot-lamA*.95);proj.a.saves=Math.max(.3,proj.h.sot-lamH*.95);
   const clH=D.nt&&D.teams[fx.h.id]?D.teams[fx.h.id].players:null,clA=D.nt&&D.teams[fx.a.id]?D.teams[fx.a.id].players:null;
   const hPl=playerModel(hG,proj.h,avgOf(hG,'poss'),luH&&luH.xi,luH&&luH.conf,luH&&luH.nm,clH),aPl=playerModel(aG,proj.a,avgOf(aG,'poss'),luA&&luA.xi,luA&&luA.conf,luA&&luA.nm,clA);
-  return{fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,refS:refF?refStats(fx.ref,refLA):null,pH,pD,pA,btts,o15,o25,o35,
+  return{lg:D.league,fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,refS:refF?refStats(fx.ref,refLA):null,pH,pD,pA,btts,o15,o25,o35,
     csH:m.reduce((s,r)=>s+r[0],0),csA:m[0].reduce((s,x)=>s+x,0),scores:scores.slice(0,6),proj,hPl,aPl};
 }
 
@@ -1405,7 +1419,7 @@ function renderRoundDreamInner(){
 
 
 /* ===================== Cuotas reales de las casas ===================== */
-const OKEY={sh:'sh',remates:'sh',tiros:'sh',on:'on',al_arco:'on',arco:'on',sv:'sv',atajadas:'sv'};
+const OKEY={fo:'fo',fd:'fd',tk:'tk',sh:'sh',remates:'sh',tiros:'sh',on:'on',al_arco:'on',arco:'on',sv:'sv',atajadas:'sv'};
 const BOOKN={bet365:'bet365',betano:'Betano'};
 const bookName=b=>BOOKN[b]||b;
 function normName(n){return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim()}
@@ -1448,7 +1462,7 @@ function manualLegs(R){
    Acepta las dos formas en que suele salir el texto:
    - por fila: Jugador, luego "1+"/"Más de 0,5" y su cuota (o solo cuotas, en el orden de los encabezados)
    - por columna: encabezado "1+", luego una cuota por cada jugador listado antes, y así con "2+", "3+"... */
-function pasteMarket(t){t=normName(t);if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
+function pasteMarket(t){t=normName(t);if(/faltas? (cometidas?|hechas?)/.test(t))return'fo';if(/faltas? (recibidas?|sufridas?)/.test(t))return'fd';if(/^(entradas|tackles|entradas del jugador|tackles del jugador)/.test(t))return'tk';if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
 const TEAM_HDR=/^(resultado|1x2|doble oportunidad|ambos (equipos )?marcan|goles|total de goles|m[aá]s\/menos|h[aá]ndicap|tarjetas|c[oó]rners|saques de esquina|marcador|descanso|primer tiempo|segundo tiempo|ganador|empate apuesta|resultado final|medio tiempo|apuestas? especiales|populares|minuto|tiros totales|remates totales|total de remates|total de tiros)/i;
 /* ---- Pegado de varios mercados (Betano "Populares"/"Jugadores", bet365) ---- */
 /* ¿De qué equipo habla un texto? Solo cuentan las palabras que distinguen a un equipo del otro
@@ -1460,12 +1474,14 @@ function sideOf(R,t){const n=' '+normName(t)+' ',tok=x=>normName(x).split(' ').f
 function hdrKind(R,t){
   const x=t.trim(),n=normName(x);if(!x||x.length>70||/\d[.,]\d/.test(x)||/^\d/.test(x)||/[.!?]$/.test(x))return null;
   if(/^cuotas top$/.test(n))return{k:'top'};
+  if(/(segundo tiempo|2(do|º|o)? tiempo|2da mitad|segunda mitad)/.test(n)&&/gol/.test(n)&&!/resultado|ambos|marcador|primer/.test(n)){const sd=sideOf(R,x.replace(/goles?|segundo tiempo|2(do|º|o)? tiempo|segunda mitad|2da mitad|totales?|m[aá]s\/menos|-/gi,' '));return{k:'ou',fam:sd?sd+'g2':'g2'}}
   if(/primer tiempo|segundo tiempo|medio tiempo|descanso|1\.?er tiempo|minuto|marcador correcto|handicap|sin empate|goleador|anotar|o mas de|y mas de|combo|especial|^primer|^primera|rangos|^palo$/.test(n))return{k:'skip'};
   if(/^(resultado del partido|resultado final|1x2|resultado)$/.test(n))return{k:'1x2'};
   if(/^doble oportunidad$/.test(n))return{k:'dc'};
   if(/^ambos equipos (anotan|marcan)$/.test(n))return{k:'btts'};
   if(/^ambos equipos reciben/.test(n))return{k:'skip'};
   if(/^atajadas|^paradas/.test(n))return{k:'player',mk:'sv'};
+  if(/^faltas (cometidas|recibidas)( del jugador)?$/.test(n)||/^(entradas|tackles)( del jugador)?$/.test(n)||/^jugador .*faltas|^faltas .*jugador/.test(n)){const mk=pasteMarket(x);if(mk)return{k:'player',mk,alt:mk==='fo'?'fo':mk==='tk'?'tkl':null}}
   if(/^(tiros|remates|disparos) (al arco|a puerta)$/.test(n))return{k:'player',mk:'on',alt:'to'};
   if(/^(tiros|remates|disparos)$/.test(n))return{k:'player',mk:'sh',alt:'ts'};
   if(/^(tiros|remates|disparos)( del jugador| de jugador)?$/.test(n)||/^(tiros|remates|disparos) del jugador/.test(n)&&!/arco|puerta/.test(n))return{k:'player',mk:'sh'};
@@ -1499,11 +1515,11 @@ function parseTeamSeg(R,g){
     const k=+m[2]+1,ov=/^(m|o)/i.test(m[1])&&!/^menos/i.test(m[1]);put(g.fam+(ov?'O':'U')+':'+k,num(M[i+1]));i++}}
   return out.filter(x=>x.key&&!/^dc:$/.test(x.key));
 }
-const SBASE={g:'goles',c:'córners',s:'remates',o:'remates al arco',fo:'faltas',of:'fueras de juego',gkk:'saques de meta',ti:'saques de banda',pa:'pases',tkl:'entradas'};
-const TBASE={g:'g',c:'c',k:'k',ts:'s',to:'o',fo:'fo',of:'of',gkk:'gkk',ti:'ti',pa:'pa',tkl:'tkl'};
+const SBASE={g2:'goles en el segundo tiempo',g:'goles',c:'córners',s:'remates',o:'remates al arco',fo:'faltas',of:'fueras de juego',gkk:'saques de meta',ti:'saques de banda',pa:'pases',tkl:'entradas'};
+const TBASE={g2:'g2',g:'g',c:'c',k:'k',ts:'s',to:'o',fo:'fo',of:'of',gkk:'gkk',ti:'ti',pa:'pa',tkl:'tkl'};
 const NBR={s:[20,35],o:[15,40],fo:[30,60],of:[8,12],gkk:[20,35],ti:[40,70],tkl:[25,45]};
 function splitBase(b){if(TBASE[b])return{side:null,base:TBASE[b]};if((b[0]==='h'||b[0]==='a')&&SBASE[b.slice(1)])return{side:b[0],base:b.slice(1)};return null}
-function muOf(R,base,side){const P=R.proj,one=sd=>base==='g'?(sd==='h'?R.lamH:R.lamA):base==='c'?P[sd].cor:base==='k'?P[sd].cards:base==='s'?P[sd].sh:base==='o'?P[sd].sot:P[sd][base];
+function muOf(R,base,side){const P=R.proj,one=sd=>base==='g2'?H2SHARE*(sd==='h'?R.lamH:R.lamA):base==='g'?(sd==='h'?R.lamH:R.lamA):base==='c'?P[sd].cor:base==='k'?P[sd].cards:base==='s'?P[sd].sh:base==='o'?P[sd].sot:P[sd][base];
   if(side)return one(side);const a=one('h'),b=one('a');return a==null||b==null?null:a+b}
 function overP(base,side,mu,k){if(mu==null||!isFinite(mu))return null;if(base==='pa'){const sd=mu*(side?.13:.1),z=(k-.5-mu)/sd;return 1-ncdf(z)}
   const r=NBR[base];return r?pAtLeastNB(mu,side?r[0]:r[1],k):pAtLeast(mu,k)}
@@ -1650,6 +1666,136 @@ function recommendBets(R,OL){
   out.forEach(x=>{const c=best.get(x.fam);if(!c||score(x)>score(c))best.set(x.fam,x)});
   return[...best.values()].sort((a,b)=>score(b)-score(a)).slice(0,10).map(x=>({...x,conf:x.pc>=.6&&x.edge>=.08?'Alta':x.pc>=.5?'Media':'Moderada'}));
 }
+/* ===================== Bet builders (Betano) =====================
+   Simulación conjunta del partido: un ritmo común (T), intensidad de cada equipo (mh, ma), ruido propio de remates,
+   un factor de faltas común (F) y uno de tarjetas (K). Así las selecciones de un mismo partido quedan correlacionadas
+   (más remates ⇒ más remates al arco ⇒ más goles; más faltas ⇒ más tarjetas). */
+const H2SHARE=.55,BB_TIERS=[3,5,8,11,15,22,35];
+function binS(n,p,r){let c=0;for(let i=0;i<n;i++)if(r()<p)c++;return c}
+function normS(mu,sd,r){return mu+sd*randn(r)}
+function bbLegFam(l){if(l.type==='pl')return'p'+l.p.id;const[f]=l.key.split(':');if(f==='res'||f==='dc')return'res';if(f==='btts')return'btts';return f.replace(/[OU]$/,'')}
+function simMatch(R,legs,n){
+  const W=Math.ceil(n/32),rng=mulberry32((R.fx.id*31+7)%2147483647),P=R.proj,bits=legs.map(()=>new Uint32Array(W));
+  const qh=P.h.sh>0?clamp(P.h.sot/P.h.sh,.15,.6):.33,qa=P.a.sh>0?clamp(P.a.sot/P.a.sh,.15,.6):.33;
+  const pls=[...new Map(legs.filter(l=>l.type==='pl').map(l=>[l.p.id,l])).values()];
+  for(let s=0;s<n;s++){
+    const T=gammaS(25,rng)/25,mh=gammaS(16,rng)/16*T,ma=gammaS(16,rng)/16*T,sH=gammaS(20,rng)/20,sA=gammaS(20,rng)/20,F=gammaS(30,rng)/30,K=gammaS(8,rng)/8;
+    const gh=poisS(R.lamH*mh,rng),ga=poisS(R.lamA*ma,rng);
+    const shH=poisS(P.h.sh*mh*sH,rng),shA=poisS(P.a.sh*ma*sA,rng);
+    const soH=Math.max(gh,binS(shH,qh,rng)),soA=Math.max(ga,binS(shA,qa,rng));
+    const st={h:{g:gh,g2:binS(gh,H2SHARE,rng),s:shH,o:soH,c:poisS(P.h.cor*Math.sqrt(mh)*gammaS(20,rng)/20,rng),sv:Math.max(0,soA-ga)},
+              a:{g:ga,g2:binS(ga,H2SHARE,rng),s:shA,o:soA,c:poisS(P.a.cor*Math.sqrt(ma)*gammaS(20,rng)/20,rng),sv:Math.max(0,soH-gh)}};
+    ['h','a'].forEach(sd=>{const X=P[sd],o=st[sd];
+      o.fo=X.fo!=null?poisS(X.fo*F*gammaS(60,rng)/60,rng):null;
+      o.k=poisS(X.cards*K*(o.fo!=null&&X.fo>0?Math.sqrt((o.fo+.5)/(X.fo+.5)):1),rng);
+      ['of','gkk','ti','tkl'].forEach(b=>{o[b]=X[b]!=null?poisS(X[b]*gammaS(b==='of'?8:30,rng)/(b==='of'?8:30),rng):null});
+      o.pa=X.pa!=null?Math.round(normS(X.pa,X.pa*.13,rng)):null});
+    const pv=new Map();
+    pls.forEach(l=>{const p=l.p,sd=l.side,own=sd==='h'?mh*sH:ma*sA,opp=sd==='h'?ma:mh,sl=p.slotLam||p.lam,q=sl.sh>0?clamp(sl.on/sl.sh,.05,.9):0;
+      const sh=poisS(sl.sh*own,rng);pv.set(p.id,{sh,on:binS(sh,q,rng),tk:poisS((p.lam.tk||0)*opp,rng),fo:poisS((p.lam.fo||0)*F,rng),fd:poisS((p.lam.fd||0)*F,rng),sv:st[sd].sv})});
+    const tot=b=>{const x=st.h[b],y=st.a[b];return x==null||y==null?null:x+y};
+    for(let i=0;i<legs.length;i++){const l=legs[i];let ok=false;
+      if(l.type==='pl'){const v=pv.get(l.p.id);ok=v[l.mk]>=l.k}
+      else{const[f,x]=l.key.split(':'),k=+x;
+        if(f==='res')ok=x==='h'?gh>ga:x==='a'?ga>gh:gh===ga;
+        else if(f==='dc')ok=x==='hd'?gh>=ga:x==='ad'?ga>=gh:gh!==ga;
+        else if(f==='btts')ok=(gh>0&&ga>0)===(x==='y');
+        else{const b=f.slice(0,-1),ov=f.slice(-1)==='O',sb=splitBase(b);if(sb){const v=sb.side?st[sb.side][sb.base]:sb.base==='g'?gh+ga:tot(sb.base);if(v!=null)ok=ov?v>=k:v<k}}}
+      if(ok)bits[i][s>>5]|=1<<(s&31)}
+  }
+  return{bits,W}}
+/* Selecciones disponibles para armar builders (cuotas reales de una casa) */
+function bbPool(R,book){
+  const TL=(R.TL||[]).filter(t=>t.book===book),OL=(R.OL&&R.OL.legs||[]).filter(l=>l.book===book),hasLu=!!(R.luH||R.luA);
+  const q2=t=>{const[f,x]=t.key.split(':');let set=null;
+    if(/^(.+)([OU])$/.test(f)){const m=f.match(/^(.+)([OU])$/),o=TL.find(y=>y.key===m[1]+(m[2]==='O'?'U':'O')+':'+x);if(o)set=[t.odd,o.odd]}
+    else if(f==='btts'){const o=TL.find(y=>y.key==='btts:'+(x==='y'?'n':'y'));if(o)set=[t.odd,o.odd]}
+    else if(f==='res'){const r=['h','d','a'].map(k=>TL.find(y=>y.key==='res:'+k));if(r.every(Boolean))set=[t.odd,...r.filter(y=>y.key!==t.key).map(y=>y.odd)]}
+    if(!set)return 1/(t.odd*1.06);const inv=set.map(o=>1/o);return inv[0]/inv.reduce((a,b)=>a+b,0)};
+  const out=[];
+  TL.forEach(t=>{if(t.odd<1.12||t.odd>4||t.pr<.35)return;const q=q2(t);if(t.pr>q*2)return;out.push({type:'team',key:t.key,label:t.label,odd:t.odd,pr:t.pr,pc:.65*t.pr+.35*q})});
+  OL.forEach(l=>{if(l.odd<1.12||l.odd>4.5||l.pr<.3||l.p.noData||(hasLu?l.p.role!=='Titular':l.p.role==='Suplente')||!plMkOK(R,l.mk)||(l.p.flags&&l.p.flags(l.mk)==='irr'))return;const q=1/(l.odd*1.08);if(l.pr>q*2)return;
+    out.push({type:'pl',p:l.p,side:l.side,mk:l.mk,k:l.k,label:legTxt(l),odd:l.odd,pr:l.pr,pc:.65*l.pr+.35*q})});
+  // por mercado, las 2 líneas con mejor valor conservador
+  const by=new Map();out.forEach(x=>{const f=bbLegFam(x)+(x.type==='pl'?x.mk:'');(by.get(f)||by.set(f,[]).get(f)).push(x)});
+  let pool=[];by.forEach(a=>pool.push(...a.sort((x,y)=>y.pc*y.odd-x.pc*x.odd).slice(0,2)));
+  return pool.sort((a,b)=>b.pc*b.odd-a.pc*a.odd).slice(0,28)}
+/* Todas las combinaciones razonables de un partido (2 a 6 selecciones), con su precio estimado de Crear apuesta */
+function bbCombos(R,book,maxOdd){
+  const legs=bbPool(R,book);if(legs.length<2)return{legs,combos:[]};
+  const n=8000,{bits,W}=simMatch(R,legs,n),ps=bits.map(b=>cntBits(b,W)/n),out=[],stack=[],ands=[];
+  const conflict=(i,j)=>{const a=legs[i],b=legs[j];if(bbLegFam(a)===bbLegFam(b))return true;if(a.type==='pl'&&b.type==='pl'&&a.p.id===b.p.id)return true;return false};
+  const dfs=(start,depth,prod,indSim,pr,pc)=>{
+    for(let i=start;i<legs.length;i++){if(stack.some(j=>conflict(i,j))||ps[i]<=0)continue;
+      const L=legs[i],cur=ands[depth]||(ands[depth]=new Uint32Array(W)),prev=depth?ands[depth-1]:null,d=bits[i];
+      for(let w=0;w<W;w++)cur[w]=prev?prev[w]&d[w]:d[w];
+      const c=cntBits(cur,W);if(c<10)continue;
+      const p=c/n,prod2=prod*L.odd,ind2=indSim*ps[i],lift=p/ind2,k=depth+1,est=estBuilder(book,prod2,lift,k),pC=p*(pc*L.pc)/(pr*L.pr);
+      stack.push(i);
+      if(k>=2)out.push({idx:stack.slice(),p,pC,est,lift,evc:pC*est});
+      if(k<6&&est<maxOdd*1.25)dfs(i+1,depth+1,prod2,ind2,pr*L.pr,pc*L.pc);
+      stack.pop()}};
+  dfs(0,0,1,1,1,1);
+  return{legs,combos:out}}
+function bbPick(C,T){const w=C.combos.filter(o=>o.est>=T*.85&&o.est<=T*1.25);if(!w.length)return null;
+  const good=w.filter(o=>o.evc>=.97);const pool=good.length?good:w;return pool.sort((a,b)=>b.pC-a.pC||b.evc-a.evc)[0]}
+function bbCardHtml(C,o,T){const L=o.idx.map(i=>C.legs[i]);
+  return`<li><div><b>Cuota objetivo ${T}</b> · estimada en Crear apuesta <b>~${o.est.toFixed(1).replace('.',',')}</b>
+    <ul class="bblegs">${L.map(l=>`<li>${esc(l.label)} <small>${l.odd.toFixed(2)} · modelo ${pct(l.pr)}</small></li>`).join('')}</ul>
+    <small>Probabilidad de que salgan todas: modelo ${pct(o.p)}, conservadora ${pct(o.pC)} · valor esperado ${o.evc>=1?'+':''}${Math.round((o.evc-1)*100)}%. Producto simple de cuotas ${L.reduce((a,l)=>a*l.odd,1).toFixed(2)}: la casa paga menos cuando las selecciones van juntas.</small></div>${oddBtn(L.map(l=>l.label).join(' + '),o.p,2)}</li>`}
+function blockBB(R){
+  if(!isMainLg(R.lg))return'';const book='betano';
+  const has=(R.TL||[]).some(t=>t.book===book)||(R.OL&&R.OL.legs||[]).some(l=>l.book===book);
+  if(!has)return`<section class="block" id="bb"><h2>Bet builders recomendados (Betano)</h2><p class="sub">Importa las cuotas de Betano de este partido (Populares, Jugadores y Estadísticas) para armarlos.</p></section>`;
+  const C=bbCombos(R,book,Math.max(...BB_TIERS));const rows=BB_TIERS.map(T=>{const o=bbPick(C,T);return o?bbCardHtml(C,o,T):''}).filter(Boolean);
+  return`<section class="block" id="bb"><h2>Bet builders recomendados (Betano)</h2>
+  <p class="sub">Combinan mercados distintos del partido (resultado, goles, córners, tarjetas, remates, faltas y jugadores) con las cuotas importadas. Las probabilidades salen de simular el partido completo 8.000 veces, así que tienen en cuenta que las selecciones se relacionan. Para cada cuota objetivo se elige la combinación más probable que mantiene buen valor. El precio de Crear apuesta es estimado: revisa el real en Betano.</p>
+  ${rows.length?`<ul class="picks bb">${rows.join('')}</ul>`:'<p class="foot">Con las cuotas importadas no hay combinaciones razonables para estas cuotas objetivo.</p>'}
+  <p class="foot">${C.legs.length} selecciones disponibles con cuota entre 1,12 y 4,5.</p></section>`}
+/* ===================== Combinada grande (varios partidos) ===================== */
+function bigCandidates(R,book){
+  const C=bbCombos(R,book,8),c=[];
+  C.legs.forEach(l=>{if(l.odd>=1.15&&l.odd<=4)c.push({legs:[l],est:l.odd,p:l.pr,pC:l.pc})});
+  C.combos.filter(o=>o.est>=1.3&&o.est<=8&&o.idx.length<=4).forEach(o=>c.push({legs:o.idx.map(i=>C.legs[i]),est:o.est,p:o.p,pC:o.pC}));
+  // por tramo de cuota, las más probables
+  const bins=new Map();c.forEach(x=>{const b=Math.round(Math.log(x.est)/.08);(bins.get(b)||bins.set(b,[]).get(b)).push(x)});
+  const out=[];bins.forEach(a=>out.push(...a.filter(x=>x.pC*x.est>=.9).sort((x,y)=>y.pC-x.pC).slice(0,3)));
+  return out}
+function bigCombo(list,target){
+  const step=.02,tLo=Math.log(target*.9),tHi=Math.log(target*1.12),maxB=Math.ceil(tHi/step)+1;
+  let dp=new Map([[0,{lp:0,pick:[]}]]);
+  for(const m of list){const nd=new Map();
+    dp.forEach((v,b)=>m.cands.forEach((c,ci)=>{const nb=b+Math.round(Math.log(c.est)/step);if(nb>maxB)return;const lp=v.lp+Math.log(c.pC),o=nd.get(nb);if(!o||lp>o.lp)nd.set(nb,{lp,pick:v.pick.concat(ci)})}));
+    dp=nd;if(!dp.size)return null}
+  let best=null;dp.forEach((v,b)=>{const lo=b*step;if(lo>=tLo-1e-9&&lo<=tHi&&(!best||v.lp>best.lp))best={...v,b}});
+  return best}
+function renderBig(){
+  const panel=document.getElementById('panel'),now=Date.now(),book='betano';
+  const F=allFx().filter(x=>x.f.ts*1000>now&&importedBooks(x.f.id).includes(book)).sort((a,b)=>a.f.ts-b.f.ts);
+  S.big=S.big||{sel:new Set(),target:10};const B=S.big;
+  panel.innerHTML=`<section class="block" id="big"><h2>Combinada grande</h2>
+  <p class="sub">Elige partidos con cuotas de Betano importadas y la cuota a la que quieres llegar. Para cada partido la app propone una apuesta simple o un bet builder, y entre todas busca la combinación más probable que llega a esa cuota.</p>
+  ${F.length?`<div class="biglist">${F.map(x=>`<label class="lgrow"><input type="checkbox" data-bigfx="${x.lg}|${x.f.id}"${B.sel.has(x.lg+'|'+x.f.id)?' checked':''}><span><b>${esc(x.f.h.name)} vs ${esc(x.f.a.name)}</b><small>${fmtDay(x.f.ts*1000)} ${fmtTime(x.f.ts*1000)} · ${esc(grpOf(x).comp)}</small></span></label>`).join('')}</div>
+  <div class="controls"><label>Cuota objetivo<input type="number" id="bigT" min="2" max="5000" step="1" value="${B.target}"></label><button class="btn" type="button" id="bigAll">Marcar todos</button><button class="btn primary" type="button" id="bigGo">Armar combinada</button></div>
+  <div id="bigOut"></div>`:'<p class="foot">Todavía no hay partidos por jugar con cuotas de Betano importadas. Importa las cuotas en el análisis de cada partido y vuelve aquí.</p>'}</section>`;
+  panel.querySelectorAll('[data-bigfx]').forEach(c=>c.onchange=()=>{c.checked?B.sel.add(c.dataset.bigfx):B.sel.delete(c.dataset.bigfx)});
+  const all=document.getElementById('bigAll');if(all)all.onclick=()=>{F.forEach(x=>B.sel.add(x.lg+'|'+x.f.id));renderBig()};
+  const go=document.getElementById('bigGo');if(go)go.onclick=()=>{
+    B.target=+document.getElementById('bigT').value||10;const out=document.getElementById('bigOut');
+    const ch=F.filter(x=>B.sel.has(x.lg+'|'+x.f.id));if(!ch.length){out.innerHTML='<p class="foot">Marca al menos un partido.</p>';return}
+    out.innerHTML='<p class="foot">Calculando…</p>';
+    setTimeout(()=>{const list=ch.map(x=>{const R=attachOdds(analyzeData(x.D,x.f));return{x,R,cands:bigCandidates(R,book)}}).filter(m=>m.cands.length);
+      if(!list.length){out.innerHTML='<p class="foot">Los partidos elegidos no tienen selecciones con valor suficiente.</p>';return}
+      const best=bigCombo(list,B.target);
+      if(!best){out.innerHTML=`<p class="foot">Con estos ${list.length} partidos no se llega a una cuota cercana a ${B.target} manteniendo valor. Prueba con más partidos o una cuota menor.</p>`;return}
+      const picks=list.map((m,i)=>({m,c:m.cands[best.pick[i]]})),tot=picks.reduce((a,x)=>a*x.c.est,1),pr=picks.reduce((a,x)=>a*x.c.p,1),prc=Math.exp(best.lp);
+      out.innerHTML=`<div class="msg note"><b>Cuota total ~${tot.toFixed(1).replace('.',',')}</b> con ${picks.length} partidos · probabilidad: modelo ${(pr*100).toFixed(1).replace('.',',')}%, conservadora ${(prc*100).toFixed(1).replace('.',',')}% · valor esperado ${prc*tot>=1?'+':''}${Math.round((prc*tot-1)*100)}%.${list.length<ch.length?` ${ch.length-list.length} partido(s) quedaron fuera por no tener selecciones con valor.`:''}</div>
+      <ul class="picks bb">${picks.map(({m,c})=>`<li><div><button class="linkbtn" data-open="${esc(m.x.lg+'|'+m.x.f.id)}">${esc(m.x.f.h.name)} vs ${esc(m.x.f.a.name)}</button> <small style="display:inline">${fmtTime(m.x.f.ts*1000)}</small>
+        <ul class="bblegs">${c.legs.map(l=>`<li>${esc(l.label)} <small>${l.odd.toFixed(2)}</small></li>`).join('')}</ul>
+        <small>${c.legs.length>1?'Bet builder · cuota estimada en Crear apuesta':'Apuesta simple · cuota'} <b>${c.est.toFixed(2)}</b> · probabilidad ${pct(c.p)} (conservadora ${pct(c.pC)})</small></div></li>`).join('')}</ul>
+      <p class="foot">Los bet builders tienen precio estimado: confirma cada uno en Crear apuesta de Betano antes de sumarlo al cupón; si el precio real es menor, la cuota total también lo será.</p>`},30)};
+}
+
 function blockRec(R,OL){
   const L=recommendBets(R,OL);
   return`<section class="block" id="recs"><h2>Apuestas recomendadas</h2>
@@ -1667,7 +1813,7 @@ function blockValue(R,OL){
   const tOther=t=>(R.TL||[]).filter(x=>x.key===t.key&&x.book!==t.book).map(x=>`${bookName(x.book)} ${x.odd.toFixed(2)}`).join(', ');
   const list=[...best.values()].sort((a,b)=>b.pr-a.pr).slice(0,15);
   const others=l=>OL.legs.filter(x=>x.p.id===l.p.id&&x.mk===l.mk&&x.k===l.k&&x.book!==l.book).map(x=>`${bookName(x.book)} ${x.odd.toFixed(2)}`).join(', ');
-  return blockRec(R,OL)+`<section class="block" id="value"><h2>Jugadores más probables con valor</h2>
+  return blockRec(R,OL)+blockBB(R)+`<section class="block" id="value"><h2>Jugadores más probables con valor</h2>
   <p class="sub">Props de jugadores con probabilidad estimada de 50% o más, cuota de 1,20 o más y donde la casa paga más que la cuota justa. Se muestra la casa que mejor paga; entre paréntesis, la otra.</p>
 
   ${!OL.legs.length?'<p class="foot">Sin cuotas de jugadores importadas.</p>':list.length?`<ul class="picks">${list.map(l=>{const o=others(l);return`<li><div>${esc(legTxt(l))}${l.p.flags(l.mk)==='reg'?'<span class="tag reg">Regular</span>':''}
@@ -1679,20 +1825,21 @@ function simRealLegs(R,legs,n){
   const rng=mulberry32((R.fx.id*7+13)%2147483647),W=Math.ceil(n/32);
   const pl=[...new Map(legs.map(l=>[l.p.id,l])).values()];
   const pIdx=new Map(pl.map((l,i)=>[l.p.id,i]));
-  const prm=pl.map(l=>{const p=l.p,sl=p.slotLam||p.lam,sh=sl.sh,on=sl.on;return{sh,q:sh>0?clamp(on/sh,.05,.9):0,sv:p.lam.sv,side:l.side,gk:p.isGK}});
+  const prm=pl.map(l=>{const p=l.p,sl=p.slotLam||p.lam,sh=sl.sh,on=sl.on;return{sh,q:sh>0?clamp(on/sh,.05,.9):0,sv:p.lam.sv,tk:p.lam.tk||0,fo:p.lam.fo||0,fd:p.lam.fd||0,side:l.side,gk:p.isGK}});
   const B=legs.map(()=>({d60:new Uint32Array(W),d75:new Uint32Array(W),d90:new Uint32Array(W)}));
-  const shotT=new Array(pl.length),sotT=new Array(pl.length),svT=new Array(pl.length);
+  const shotT=new Array(pl.length),sotT=new Array(pl.length),svT=new Array(pl.length),xT={tk:new Array(pl.length),fo:new Array(pl.length),fd:new Array(pl.length)};
+  const evts=(l,r)=>{const n=poisS(l,r),a=[];for(let q=0;q<n;q++)a.push(r()*90);return a.sort((x,y)=>x-y)};
   for(let s=0;s<n;s++){
-    const T=gammaS(25,rng)/25,mh=gammaS(16,rng)/16*T,ma=gammaS(16,rng)/16*T;
+    const T=gammaS(25,rng)/25,mh=gammaS(16,rng)/16*T,ma=gammaS(16,rng)/16*T,F=gammaS(30,rng)/30;
     for(let j=0;j<prm.length;j++){
       const P=prm[j],own=P.side==='h'?mh:ma,opp=P.side==='h'?ma:mh,a=[],b2=[],c=[];
       if(P.gk){const nv=poisS(P.sv*opp,rng);for(let q=0;q<nv;q++)c.push(rng()*90);c.sort((x,y)=>x-y)}
       else{const ns=poisS(P.sh*own,rng);for(let q=0;q<ns;q++){const t=rng()*90;a.push(t);if(rng()<P.q)b2.push(t)}a.sort((x,y)=>x-y);b2.sort((x,y)=>x-y)}
-      shotT[j]=a;sotT[j]=b2;svT[j]=c;
+      shotT[j]=a;sotT[j]=b2;svT[j]=c;xT.tk[j]=P.tk?evts(P.tk*opp,rng):[];xT.fo[j]=P.fo?evts(P.fo*F,rng):[];xT.fd[j]=P.fd?evts(P.fd*F,rng):[];
     }
     const w=s>>5,bit=1<<(s&31);
     for(let i=0;i<legs.length;i++){
-      const L=legs[i],j=pIdx.get(L.p.id),arr=L.mk==='sh'?shotT[j]:L.mk==='on'?sotT[j]:svT[j];
+      const L=legs[i],j=pIdx.get(L.p.id),arr=L.mk==='sh'?shotT[j]:L.mk==='on'?sotT[j]:L.mk==='sv'?svT[j]:xT[L.mk][j];
       if(arr.length>=L.k){const t=arr[L.k-1];B[i].d90[w]|=bit;if(t<=75)B[i].d75[w]|=bit;if(t<=60)B[i].d60[w]|=bit}
     }
   }
@@ -1706,7 +1853,7 @@ function estBuilder(book,prod,lift,k){
 }
 function realDreams(R,OL,book,opt){
   const hasLu=!!(R.luH||R.luA);
-  let legs=OL.legs.filter(l=>l.book===book&&l.pr>=.12&&l.ev>=.97&&l.odd>=1.2&&(hasLu?l.p.role==='Titular':l.p.role!=='Suplente')&&l.p.flags(l.mk)!=='irr');
+  let legs=OL.legs.filter(l=>l.book===book&&plMkOK(R,l.mk)&&l.pr>=.12&&l.ev>=.97&&l.odd>=1.2&&(hasLu?l.p.role==='Titular':l.p.role!=='Suplente')&&l.p.flags(l.mk)!=='irr');
   const seen=new Set();legs=legs.sort((a,b)=>b.ev-a.ev).filter(l=>{const k=l.p.id+l.mk+l.k;if(seen.has(k))return false;seen.add(k);return true}).slice(0,24);
   if(!legs.length)return[];
   const n=12000,{B,W}=simRealLegs(R,legs,n);
@@ -2222,7 +2369,7 @@ function blockNL(R){
 /* ===================== Render: barra lateral ===================== */
 function renderLeagues(){
   renderViewMode();
-  if(S.mode==='acc'||S.mode==='esp'){document.getElementById('leagues').className='leagues';document.getElementById('leagues').innerHTML='';return}
+  if(S.mode==='acc'||S.mode==='esp'||S.mode==='big'){document.getElementById('leagues').className='leagues';document.getElementById('leagues').innerHTML='';return}
   if(S.mode==='dia'||S.mode==='hora'){renderDayStrip();return}
   document.getElementById('leagues').className='leagues';
   const cur=LEAGUES.find(l=>l.id===S.league)||LEAGUES[0];
@@ -2281,13 +2428,15 @@ function renderSideDay(){
   const wOpen=S.rdmOpen||W.some(x=>x.f.id===S.sel);
   const nextOf=list=>{const up=list.filter(x=>fxState(x.D,x.f).st!=='fin').map(x=>x.f.ts);return up.length?Math.min(...up):1e12+Math.min(...list.map(x=>x.f.ts))};
   const grouped=list=>{const G={};list.forEach(x=>{const g=grpOf(x),key=x.lg+'|'+g.comp;(G[key]=G[key]||{g,lg:x.lg,list:[]}).list.push(x)});
-    return Object.values(G).sort((a,b)=>nextOf(a.list)-nextOf(b.list)).map(gr=>`<div class="compcard lgcard"><div class="lghead">${lgBadge(gr.g.comp)}<b>${esc(gr.g.comp)}</b><small>${esc(gr.g.where||'')}</small><span class="cnt">${gr.list.length} ${gr.list.length===1?'partido':'partidos'}</span></div>${srt(gr.list).map(x=>fxRow(x.D,x.f,null,x.lg)).join('')}</div>`).join('')};
+    const cl=S.lgClosed||(S.lgClosed=new Set());
+    return Object.values(G).sort((a,b)=>nextOf(a.list)-nextOf(b.list)).map(gr=>{const gk=gr.lg+'|'+gr.g.comp;return`<details class="compcard lgcard" data-gk="${esc(gk)}"${cl.has(gk)&&!gr.list.some(x=>x.f.id===S.sel)?'':' open'}><summary class="lghead">${lgBadge(gr.g.comp)}<b>${esc(gr.g.comp)}</b><small>${esc(gr.g.where||'')}</small><span class="cnt">${gr.list.length} ${gr.list.length===1?'partido':'partidos'}</span><i class="chev" aria-hidden="true"></i></summary>${srt(gr.list).map(x=>fxRow(x.D,x.f,null,x.lg)).join('')}</details>`}).join('')};
   const flat=list=>'<div class="compcard">'+srt(list).map(x=>fxRow(x.D,x.f,null,x.lg,tagOf(x))).join('')+'</div>';
   const body=list=>S.mode==='hora'?flat(list):grouped(list);
   box.innerHTML=A.length?(M.length?body(M):'')
     +(W.length?`<details class="rdm" id="rdmBox"${wOpen?' open':''}><summary class="rdmsum"><span>Resto del mundo</span><small>${nW} ${nW===1?'liga':'ligas'} · ${W.length} ${W.length===1?'partido':'partidos'}</small></summary>${body(W)}</details>`:'')
     :ALL.length?'<p class="foot">Ningún partido coincide con el filtro. Revisa "Ligas" o desactiva "Solo los que no han comenzado".</p>':'<p class="foot">No hay partidos importados para este día.</p>';
   const rb=document.getElementById('rdmBox');if(rb)rb.addEventListener('toggle',()=>{S.rdmOpen=rb.open});
+  box.querySelectorAll('details.lgcard').forEach(d=>d.addEventListener('toggle',()=>{const c=S.lgClosed||(S.lgClosed=new Set());if(d.open)c.delete(d.dataset.gk);else c.add(d.dataset.gk);try{store.set('cj:lgclosed',[...c])}catch(e){}}));
   const op=document.getElementById('onlyPend');if(op)op.onchange=()=>{S.pend=op.checked;store.set('cj:pend',S.pend?1:0);renderSideDay()};
   const lp=document.getElementById('lgPick');if(lp)lp.onclick=()=>openLgPop('filter',ALL);
 }
@@ -2315,12 +2464,12 @@ function openLgPop(kind,ALL){
   if(kind!=='filter')pop.querySelectorAll('input[data-lgk]').forEach(c=>c.onchange=()=>{close();selectLeague(c.dataset.lgk)});
   setTimeout(()=>pop.querySelector('.lgq').focus(),0);
 }
-function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button><button data-mode="hora" aria-pressed="${S.mode==='hora'}">Por hora</button><button data-mode="pais" aria-pressed="${S.mode==='pais'}">Por liga</button><button data-mode="acc" aria-pressed="${S.mode==='acc'}">Acciones</button><button data-mode="esp" aria-pressed="${S.mode==='esp'}">Específicos</button>`}
+function renderViewMode(){document.getElementById('viewmode').innerHTML=`<button data-mode="dia" aria-pressed="${S.mode==='dia'}">Por día</button><button data-mode="hora" aria-pressed="${S.mode==='hora'}">Por hora</button><button data-mode="pais" aria-pressed="${S.mode==='pais'}">Por liga</button><button data-mode="acc" aria-pressed="${S.mode==='acc'}">Acciones</button><button data-mode="esp" aria-pressed="${S.mode==='esp'}">Específicos</button><button data-mode="big" aria-pressed="${S.mode==='big'}">Combinada grande</button>`}
 function setMode(m){if(m==='esp'){S.league='custom';S.D=loadDS('custom');S.sel=null}else if(m==='pais'&&S.league==='custom'){const f=LEAGUES.find(l=>l.id!=='custom'&&loadDSc(l.id))||LEAGUES[0];S.league=f.id;S.D=loadDS(f.id)}
-  S.mode=m;if(S.tall){S.tall.focus=null;S.tall.only=null}if(m!=='acc'&&m!=='esp')store.set('cj:mode',m);document.body.classList.toggle('acc',m==='acc');document.body.classList.remove('detail');S.view=m==='acc'?'teamall':'match';renderLeagues();renderSide();if(m==='acc')renderTeamAll();window.scrollTo({top:0})}
-function openFromAcc(lg,id){const D=loadDSc(lg),f=D&&D.fixtures.find(x=>x.id===id);if(!f)return;S.from='acc';S.mode=S.mode==='hora'?'hora':'dia';S.dayk=dayKey(f.ts*1000);document.body.classList.remove('acc');S.league=lg;S.D=loadDS(lg);if(S.D)S.N=Math.min(S.N,S.D.N||8);renderLeagues();selectFixture(id)}
+  S.mode=m;if(S.tall){S.tall.focus=null;S.tall.only=null}if(!['acc','esp','big'].includes(m))store.set('cj:mode',m);document.body.classList.toggle('acc',m==='acc'||m==='big');document.body.classList.remove('detail');S.view=m==='acc'?'teamall':'match';renderLeagues();renderSide();if(m==='acc')renderTeamAll();if(m==='big')renderBig();window.scrollTo({top:0})}
+function openFromAcc(lg,id){const D=loadDSc(lg),f=D&&D.fixtures.find(x=>x.id===id);if(!f)return;S.from=S.mode==='big'?'big':'acc';S.mode=S.mode==='hora'?'hora':'dia';S.dayk=dayKey(f.ts*1000);document.body.classList.remove('acc');S.league=lg;S.D=loadDS(lg);if(S.D)S.N=Math.min(S.N,S.D.N||8);renderLeagues();selectFixture(id)}
 function renderSide(){
-  if(S.mode==='acc'){document.getElementById('dsinfo').innerHTML='';document.getElementById('fixtures').innerHTML='';return}
+  if(S.mode==='acc'||S.mode==='big'){document.getElementById('dsinfo').innerHTML='';document.getElementById('fixtures').innerHTML='';return}
   if(S.mode==='dia'||S.mode==='hora'){renderSideDay();return}
   const D=S.D,info=document.getElementById('dsinfo'),box=document.getElementById('fixtures');
   if(!D){info.innerHTML=`<span>Todavía no importas datos de ${esc((LEAGUES.find(l=>l.id===S.league)||{}).name||'esta liga')}.</span><button class="btn primary" type="button" onclick="document.getElementById('btnImport').click()">Importar</button><button class="btn" type="button" onclick="document.getElementById('btnHelp').click()">Instalar extractor</button>`;box.innerHTML='';return}
@@ -2590,7 +2739,7 @@ function blockPlayers(R){
   const src=cf?'Con la alineación confirmada se muestran todos los titulares (el arquero solo en Atajadas); si un titular no tiene partidos recientes en los datos, aparece sin proyección.':(R.luH||R.luA)?'El rol de titular sale de la alineación probable de StatsHub.':'El rol de titular sale del último partido de cada equipo.';
   return`<section class="block" id="players"><h2>Proyecciones de jugadores</h2>
   <p class="sub">Tasa por 90 minutos de cada jugador, ajustada por los minutos que suele jugar y por el volumen que se espera del equipo ante este rival. Con 4 partidos o más, la probabilidad combina el modelo con el porcentaje real de partidos en que superó la línea, lo que premia la regularidad. ${src}</p>
-  <div class="tabs" role="tablist">${Object.entries(MARKETS).map(([k,m])=>`<button role="tab" data-market="${k}" aria-selected="${S.market===k}">${m.label}</button>`).join('')}</div>
+  <div class="tabs" role="tablist">${Object.entries(MARKETS).filter(([k])=>k==='tk'||plMkOK(S.result,k)).map(([k,m])=>`<button role="tab" data-market="${k}" aria-selected="${S.market===k}">${m.label}</button>`).join('')}</div>
   ${R.OL&&R.OL.legs.length?'<p class="foot">Junto a cada cuota justa aparece la mejor cuota importada de la casa: <span class="minp vhi">verde fuerte</span> mucho valor, <span class="minp vok">verde</span> algo de valor, <span class="minp vno">gris</span> sin valor.</p>':''}
   <div class="controls manbar" hidden><label style="flex-direction:row;gap:.5rem;align-items:center"><input type="checkbox" id="manOn"${S.man.on?' checked':''}> Ingresar cuotas de la casa</label>
     ${S.man.on?`<label>Casa<select id="manBook">${['bet365','betano'].map(x=>`<option value="${x}"${S.man.book===x?' selected':''}>${bookName(x)}</option>`).join('')}</select></label>
@@ -3030,7 +3179,7 @@ document.getElementById('btnToAcc').addEventListener('click',()=>{
   const go=()=>{if(S.tall.closed)S.tall.closed.delete(key);renderTeamAll();const c=document.querySelector(`details.tacard[data-ta="${CSS.escape(key)}"]`);if(c)c.scrollIntoView({block:'start'});
     else{/* partido ya comenzado o sin datos para Acciones */const p=document.getElementById('teamall');if(p)p.insertAdjacentHTML('afterbegin','<div class="msg note">Este partido no aparece en Acciones: solo se incluyen los partidos que aún no comienzan.</div>')}};
   if(!S.tall.res||!S.tall.res.rows.some(r=>r.L.id===lg&&r.fx.id===id)){genTeamAll()}go()});
-document.getElementById('btnBack').addEventListener('click',()=>{if(S.from==='acc'){S.from=null;setMode('acc');return}showDetail(false);S.view='match';renderLeagues();renderSide();const c=document.querySelector('.fx[aria-current=true]');if(c)c.scrollIntoView({block:'center'})});
+document.getElementById('btnBack').addEventListener('click',()=>{if(S.from==='acc'||S.from==='big'){const m=S.from;S.from=null;setMode(m);return}showDetail(false);S.view='match';renderLeagues();renderSide();const c=document.querySelector('.fx[aria-current=true]');if(c)c.scrollIntoView({block:'center'})});
 (function(){const T=['auto','dark','light'],L={auto:'auto',dark:'oscuro',light:'claro'},b=document.getElementById('btnTheme');
   const apply=t=>{if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;b.textContent='Tema: '+L[t]};
   let t=store.get('cj:theme')||'auto';apply(t);b.addEventListener('click',()=>{t=T[(T.indexOf(t)+1)%3];store.set('cj:theme',t);apply(t)})})();
@@ -3109,7 +3258,7 @@ function openOdds(){
 function pastePreview(){
   const t=document.getElementById('oddsText').value,box=document.getElementById('pPrev');omsg.innerHTML='';
   if(!t.trim()||/^\s*\{/.test(t)){box.innerHTML='';return null}
-  const P=parsePastedAll(S.result,t,document.getElementById('pMk').value),ML={sh:'remates',on:'remates al arco',sv:'atajadas'};
+  const P=parsePastedAll(S.result,t,document.getElementById('pMk').value),ML={sh:'remates',on:'remates al arco',sv:'atajadas',tk:'entradas',fo:'faltas cometidas',fd:'faltas recibidas'};
   if(!P.mk){box.innerHTML='<div class="msg note">No reconocí el mercado en el texto: elígelo en "Mercado".</div>';return null}
   if(!P.rows.length&&!(P.team&&P.team.length)){box.innerHTML=`<div class="msg note">No encontré jugadores de este partido con cuotas en el texto pegado.${P.miss.length?' Nombres sin coincidencia: '+esc(P.miss.slice(0,8).join(', '))+'.':''} Prueba copiando la tabla completa, con los nombres y los encabezados (1+, 2+…).</div>`;return null}
   const TT=P.team||[],vt=(pr,o)=>{const ev=pr*o;return`<td class="${valCls(ev)}">${ev>=1?'+':''}${Math.round((ev-1)*100)}%</td>`};
@@ -3161,7 +3310,7 @@ document.getElementById('panel').addEventListener('click',e=>{
 document.getElementById('panel').addEventListener('keydown',e=>{const h=e.target.closest('section.block>h2');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSec(h.parentElement)}});
 
 /* ===================== Inicio ===================== */
-S.mode=['pais','hora'].includes(store.get('cj:mode'))?store.get('cj:mode'):'dia';try{S.pend=!!store.get('cj:pend');S.lgOff=new Set(store.get('cj:lgoff')||[])}catch(e){S.lgOff=new Set()}S.tall.min=S.tall.min||.75;S.dayk=null;
+S.mode=['pais','hora'].includes(store.get('cj:mode'))?store.get('cj:mode'):'dia';try{S.pend=!!store.get('cj:pend');S.lgOff=new Set(store.get('cj:lgoff')||[]);S.lgClosed=new Set(store.get('cj:lgclosed')||[])}catch(e){S.lgOff=new Set();S.lgClosed=new Set()}S.tall.min=S.tall.min||.75;S.dayk=null;
 const firstWithData=LEAGUES.find(l=>loadDS(l.id));
 selectLeague(firstWithData?firstWithData.id:'bundesliga');
 </script>

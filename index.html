@@ -1679,14 +1679,17 @@ function bbLegFam(l){if(l.type==='pl')return'p'+l.p.id;const[f]=l.key.split(':')
 function simMatch(R,legs,n){
   const W=Math.ceil(n/32),rng=mulberry32((R.fx.id*31+7)%2147483647),P=R.proj,bits=legs.map(()=>new Uint32Array(W));
   const qh=P.h.sh>0?clamp(P.h.sot/P.h.sh,.15,.6):.33,qa=P.a.sh>0?clamp(P.a.sot/P.a.sh,.15,.6):.33;
+  const cvH=clamp(R.lamH/Math.max(.1,P.h.sh*qh),.03,.9),cvA=clamp(R.lamA/Math.max(.1,P.a.sh*qa),.03,.9);
   const pls=[...new Map(legs.filter(l=>l.type==='pl').map(l=>[l.p.id,l])).values()];
   for(let s=0;s<n;s++){
     // dispersión calibrada para que el total de remates de cada equipo tenga la misma variación que el modelo de mercados
     // (binomial negativa r≈20: ±22%); con más dispersión las selecciones quedaban demasiado correlacionadas
     const T=gammaS(60,rng)/60,mh=gammaS(40,rng)/40*T,ma=gammaS(40,rng)/40*T,sH=gammaS(80,rng)/80,sA=gammaS(80,rng)/80,F=gammaS(60,rng)/60,K=gammaS(8,rng)/8;
-    const gh=poisS(R.lamH*mh,rng),ga=poisS(R.lamA*ma,rng);
+    // remates → al arco → goles (cada gol sale de un remate al arco): así un equipo que ataca más también convierte más,
+    // y las atajadas del arquero rival (al arco − goles) no bajan cuando ese equipo gana
     const shH=poisS(P.h.sh*mh*sH,rng),shA=poisS(P.a.sh*ma*sA,rng);
-    const soH=Math.max(gh,binS(shH,qh,rng)),soA=Math.max(ga,binS(shA,qa,rng));
+    const soH=binS(shH,qh,rng),soA=binS(shA,qa,rng);
+    const gh=binS(soH,cvH,rng),ga=binS(soA,cvA,rng);
     const st={h:{g:gh,g2:binS(gh,H2SHARE,rng),s:shH,o:soH,c:poisS(P.h.cor*Math.sqrt(mh)*gammaS(20,rng)/20,rng),sv:Math.max(0,soA-ga)},
               a:{g:ga,g2:binS(ga,H2SHARE,rng),s:shA,o:soA,c:poisS(P.a.cor*Math.sqrt(ma)*gammaS(20,rng)/20,rng),sv:Math.max(0,soH-gh)}};
     ['h','a'].forEach(sd=>{const X=P[sd],o=st[sd];

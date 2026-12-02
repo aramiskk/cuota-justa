@@ -1462,7 +1462,7 @@ function manualLegs(R){
    Acepta las dos formas en que suele salir el texto:
    - por fila: Jugador, luego "1+"/"Más de 0,5" y su cuota (o solo cuotas, en el orden de los encabezados)
    - por columna: encabezado "1+", luego una cuota por cada jugador listado antes, y así con "2+", "3+"... */
-function pasteMarket(t){t=normName(t);if(/faltas? (cometidas?|hechas?)/.test(t))return'fo';if(/faltas? (recibidas?|sufridas?)/.test(t))return'fd';if(/^(entradas|tackles|entradas del jugador|tackles del jugador)/.test(t))return'tk';if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
+function pasteMarket(t){t=normName(t);if(/faltas? (cometidas?|hechas?)/.test(t))return'fo';if(/faltas? (recibidas?|sufridas?|ganadas?|provocadas?)/.test(t))return'fd';if(/^(entradas|tackles|entradas del jugador|tackles del jugador)/.test(t))return'tk';if(/al arco|a puerta|a porteria|on target|tiros a puerta/.test(t))return'on';if(/atajad|parada|saves/.test(t))return'sv';if(/remate|tiro|disparo|shots/.test(t))return'sh';return null}
 const TEAM_HDR=/^(resultado|1x2|doble oportunidad|ambos (equipos )?marcan|goles|total de goles|m[aá]s\/menos|h[aá]ndicap|tarjetas|c[oó]rners|saques de esquina|marcador|descanso|primer tiempo|segundo tiempo|ganador|empate apuesta|resultado final|medio tiempo|apuestas? especiales|populares|minuto|tiros totales|remates totales|total de remates|total de tiros)/i;
 /* ---- Pegado de varios mercados (Betano "Populares"/"Jugadores", bet365) ---- */
 /* ¿De qué equipo habla un texto? Solo cuentan las palabras que distinguen a un equipo del otro
@@ -1481,7 +1481,7 @@ function hdrKind(R,t){
   if(/^ambos equipos (anotan|marcan)$/.test(n))return{k:'btts'};
   if(/^ambos equipos reciben/.test(n))return{k:'skip'};
   if(/^atajadas|^paradas/.test(n))return{k:'player',mk:'sv'};
-  if(/^faltas (cometidas|recibidas)( del jugador)?$/.test(n)||/^(entradas|tackles)( del jugador)?$/.test(n)||/^jugador .*faltas|^faltas .*jugador/.test(n)){const mk=pasteMarket(x);if(mk)return{k:'player',mk,alt:mk==='fo'?'fo':mk==='tk'?'tkl':null}}
+  if(/^faltas (cometidas|recibidas|ganadas|sufridas|provocadas)( del jugador)?$/.test(n)||/^(entradas|tackles)( del jugador)?$/.test(n)||/^jugador .*faltas|^faltas .*jugador/.test(n)){const mk=pasteMarket(x);if(mk)return{k:'player',mk,alt:mk==='fo'?'fo':mk==='tk'?'tkl':null}}
   if(/^(tiros|remates|disparos) (al arco|a puerta)$/.test(n))return{k:'player',mk:'on',alt:'to'};
   if(/^(tiros|remates|disparos)$/.test(n))return{k:'player',mk:'sh',alt:'ts'};
   if(/^(tiros|remates|disparos)( del jugador| de jugador)?$/.test(n)||/^(tiros|remates|disparos) del jugador/.test(n)&&!/arco|puerta/.test(n))return{k:'player',mk:'sh'};
@@ -1543,7 +1543,9 @@ function parsePastedAll(R,txt,mkSel){
   const lines=mergeOU(String(txt).split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean)),segs=[];let cur={k:null,t:[]},skip=false;
   lines.forEach((x,i)=>{
     if(/^(mostrar (menos|todo|m[aá]s)|bb|-)$/i.test(x))return;
-    const prevBB=i>0&&/^bb$/i.test(lines[i-1]),h=hdrKind(R,x);
+    const prevBB=i>0&&/^bb$/i.test(lines[i-1]);let h=hdrKind(R,x);
+    // en Betano cada mercado va precedido de "BB": un título desconocido ahí es un mercado que no usamos (asistencias, pases...)
+    if(prevBB&&!h&&!/^\d/.test(x))h={k:'skip'};
     if(h&&h.k==='top'){skip=true;if(cur.t.length)segs.push(cur);cur={k:'skip',t:[]};return}
     if(skip&&!prevBB)return;
     if(h&&lines[i+1]==='-')return; // descripción de una cuota mejorada

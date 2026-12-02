@@ -1681,7 +1681,9 @@ function simMatch(R,legs,n){
   const qh=P.h.sh>0?clamp(P.h.sot/P.h.sh,.15,.6):.33,qa=P.a.sh>0?clamp(P.a.sot/P.a.sh,.15,.6):.33;
   const pls=[...new Map(legs.filter(l=>l.type==='pl').map(l=>[l.p.id,l])).values()];
   for(let s=0;s<n;s++){
-    const T=gammaS(25,rng)/25,mh=gammaS(16,rng)/16*T,ma=gammaS(16,rng)/16*T,sH=gammaS(20,rng)/20,sA=gammaS(20,rng)/20,F=gammaS(30,rng)/30,K=gammaS(8,rng)/8;
+    // dispersión calibrada para que el total de remates de cada equipo tenga la misma variación que el modelo de mercados
+    // (binomial negativa r≈20: ±22%); con más dispersión las selecciones quedaban demasiado correlacionadas
+    const T=gammaS(60,rng)/60,mh=gammaS(40,rng)/40*T,ma=gammaS(40,rng)/40*T,sH=gammaS(80,rng)/80,sA=gammaS(80,rng)/80,F=gammaS(60,rng)/60,K=gammaS(8,rng)/8;
     const gh=poisS(R.lamH*mh,rng),ga=poisS(R.lamA*ma,rng);
     const shH=poisS(P.h.sh*mh*sH,rng),shA=poisS(P.a.sh*ma*sA,rng);
     const soH=Math.max(gh,binS(shH,qh,rng)),soA=Math.max(ga,binS(shA,qa,rng));
@@ -1832,7 +1834,7 @@ function simRealLegs(R,legs,n){
   const shotT=new Array(pl.length),sotT=new Array(pl.length),svT=new Array(pl.length),xT={tk:new Array(pl.length),fo:new Array(pl.length),fd:new Array(pl.length)};
   const evts=(l,r)=>{const n=poisS(l,r),a=[];for(let q=0;q<n;q++)a.push(r()*90);return a.sort((x,y)=>x-y)};
   for(let s=0;s<n;s++){
-    const T=gammaS(25,rng)/25,mh=gammaS(16,rng)/16*T,ma=gammaS(16,rng)/16*T,F=gammaS(30,rng)/30;
+    const T=gammaS(60,rng)/60,mh=gammaS(40,rng)/40*T*gammaS(80,rng)/80,ma=gammaS(40,rng)/40*T*gammaS(80,rng)/80,F=gammaS(60,rng)/60; // misma dispersión que simMatch
     for(let j=0;j<prm.length;j++){
       const P=prm[j],own=P.side==='h'?mh:ma,opp=P.side==='h'?ma:mh,a=[],b2=[],c=[];
       if(P.gk){const nv=poisS(P.sv*opp,rng);for(let q=0;q<nv;q++)c.push(rng()*90);c.sort((x,y)=>x-y)}

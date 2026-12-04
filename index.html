@@ -1465,7 +1465,7 @@ function renderRoundDreamInner(){
 const OKEY={fo:'fo',fd:'fd',tk:'tk',sh:'sh',remates:'sh',tiros:'sh',on:'on',al_arco:'on',arco:'on',sv:'sv',atajadas:'sv'};
 const BOOKN={bet365:'bet365',betano:'Betano'};
 const bookName=b=>BOOKN[b]||b;
-function normName(n){return String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim()}
+function normName(n){return String(n||'').replace(/[øØ]/g,'o').replace(/[æÆ]/g,'ae').replace(/ß/g,'ss').replace(/[łŁ]/g,'l').replace(/[đĐ]/g,'d').replace(/[ıİ]/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim()}
 function loadOdds(id){return store.get('cj:odds:'+id)}
 function parseOdds(txt){
   let O;try{O=JSON.parse(txt.trim())}catch(e){throw new Error('El texto no tiene el formato del bloque de cuotas. Cópialo completo, desde la primera llave { hasta la última }.')}
@@ -3267,37 +3267,49 @@ const cjcHref=()=>'javascript:'+encodeURIComponent(document.getElementById('csrc
 (function(){const a=document.getElementById('cjcLink');a.href=cjcHref();a.addEventListener('click',e=>e.preventDefault());
   const b=document.getElementById('cjcCopy');b.onclick=async()=>{try{await navigator.clipboard.writeText(cjcHref());b.textContent='Código copiado'}catch(e){b.textContent='No se pudo copiar'}}})();
 /* Alineaciones pegadas desde la casa */
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+/* Nombre escrito distinto en la casa y en StatsHub (tildes, letras de más o de menos, nombre completo vs. corto):
+   se busca en el equipo un jugador aún no elegido cuyo apellido se parezca (1-2 letras de diferencia) o que comparta nombre y apellido en otro orden */
+function fuzzyPlayer(R,name,taken,side){
+  const t=normName(name).split(' ').filter(w=>w.length>1),last=t[t.length-1]||'';if(!last)return null;
+  const pool=[...(side!=='a'?R.hPl.map(p=>({p,side:'h'})):[]),...(side!=='h'?R.aPl.map(p=>({p,side:'a'})):[])].filter(x=>!taken.has(x.p.id));
+  const sc=pool.map(x=>{const u=normName(x.p.name).split(' ').filter(w=>w.length>1);let best=9;
+    u.forEach(w=>t.forEach(v=>{if(v.length>=4&&w.length>=4){const d=lev(v,w),tol=Math.max(v.length,w.length)>=8?2:1;if(d<=tol)best=Math.min(best,d+(v===last||w===u[u.length-1]?0:.5))}}));
+    return{...x,best}}).filter(x=>x.best<9).sort((a,b)=>a.best-b.best);
+  if(!sc.length||sc.length>1&&sc[1].best===sc[0].best)return null;return{...sc[0],q:.5}}
 function parseLineups(R,txt){
   const find=playerFinder(R),lines=String(txt).split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
   const res={h:{xi:[],bench:[]},a:{xi:[],bench:[]}},miss=[],seen=new Set();let subs={h:false,a:false},cur=null;
   let skipNext=false;
   lines.forEach(x=>{const n=normName(x);if(skipNext){skipNext=false;return}
-    if(/^(formaciones?|alineaciones?|lineups?|titulares|once inicial|xi inicial|jugador|posicion|disminuir|aumentar|mostrar (mas|menos)|goleador( \d\+?)?|asistencias|tarjetas|tiros( al arco)?|remates( al arco)?|atajadas del arquero)$/.test(n)||/formacion|anunciad|confirmad|probable/.test(n)&&n.split(' ').length<=3)return;
+    if(/^(formaciones?|alineaciones?|lineups?|titulares|once inicial|xi inicial|jugador|posicion|disminuir|aumentar|mostrar (mas|menos)|goleador( \d\+?)?|goleador otros|asistencias|tarjetas|tiros( al arco)?|remates( al arco)?|atajadas del arquero|pases|entradas|esperadas|anotar en ambos tiempos|golpear al palo|numero de faltas (cometidas|recibidas)|faltas (cometidas|recibidas|ganadas))$/.test(n)||/formacion|anunciad|confirmad|probable/.test(n)&&n.split(' ').length<=3)return;
     if(/^\d+[.,]?\d*\+?$/.test(x)||/^\d-\d(-\d){1,3}$/.test(x))return;
     if(/^(suplentes|banca|banco|sustitutos|reservas|substitutes|bench|relevos)\b/.test(n)){if(cur)subs[cur]=true;else subs.h=subs.a=true;return}
     if(/^(entrenador|tecnico|dt|director tecnico|manager|coach)\b/.test(n)){if(n.split(' ').length===1)skipNext=true;return}
     const sd=x.length<40?sideOf(R,x):null;
     if(sd&&(n===normName(sd==='h'?R.fx.h.name:R.fx.a.name)||n.split(' ').length<=3&&!find(x))){cur=sd;subs[sd]=false;return}
     if(/^\d{1,2}$/.test(x)||/^[\d\s-]+$/.test(x)||x.length<3||x.split(' ').length>5)return;
-    const f=find(x.replace(/^\d{1,2}\s+/,'').replace(/\s*\(c\)$/i,''));
-    if(!f){if(/^[A-ZÁÉÍÓÚÑ]/.test(x)&&!/[.!?:]$/.test(x))miss.push(x);return}
+    const nm=x.replace(/^\d{1,2}\s+/,'').replace(/\s*\(c\)$/i,'');let f=find(nm);if(f&&seen.has(f.p.id))f=null;
+    if(!f&&/^[A-ZÁÉÍÓÚÑ]/.test(nm)&&!/[.!?:]$/.test(nm)&&nm.split(' ').length<=4){const dom=res.h.xi.length>res.a.xi.length?'h':res.a.xi.length>res.h.xi.length?'a':null;f=fuzzyPlayer(R,nm,seen,dom)||(dom?fuzzyPlayer(R,nm,seen,null):null);if(f){res.fz=res.fz||[];res.fz.push([nm,f.p.name])}}
+    if(!f){if(/^[A-ZÁÉÍÓÚÑ]/.test(x)&&!/[.!?:]$/.test(x)){miss.push(x);if((res.h.xi.length||res.a.xi.length)&&/^[A-ZÁÉÍÓÚÑ][\wÀ-ÿ'.-]+( (de|da|van|von|el|al|[A-ZÁÉÍÓÚÑ'][\wÀ-ÿ'.-]*)){1,3}$/.test(nm)){const sd=res.h.xi.length>=res.a.xi.length?'h':'a';if(!subs[sd]&&res[sd].xi.length+(res[sd].unk||[]).length<11)(res[sd].unk=res[sd].unk||[]).push(nm)}}return}
     if(seen.has(f.p.id))return;seen.add(f.p.id);cur=f.side;(subs[f.side]?res[f.side].bench:res[f.side].xi).push(f.p)});
   return{res,miss}}
 function luPreview(){
   const R=S.result,t=document.getElementById('luText').value,box=document.getElementById('luPrev');
   if(!t.trim()){box.innerHTML='';return null}const P=parseLineups(R,t);
-  const col=(sd,nm)=>{const x=P.res[sd],ok=x.xi.length===11,gk=x.xi.filter(p=>p.isGK).length;
-    return`<div><b>${esc(nm)}</b> <span class="chip ${ok&&gk===1?'hi':'lo'}">${x.xi.length} titulares${gk!==1&&x.xi.length?` · ${gk} arqueros`:''}</span><ol>${x.xi.map(p=>`<li>${esc(p.name)}</li>`).join('')}</ol>${x.bench.length?`<small>Banca reconocida: ${x.bench.length}</small>`:''}</div>`};
+  const col=(sd,nm)=>{const x=P.res[sd],u=x.unk||[],ok=x.xi.length+u.length===11,gk=x.xi.filter(p=>p.isGK).length;
+    return`<div><b>${esc(nm)}</b> <span class="chip ${ok&&gk<=1&&x.xi.length>=9?'hi':'lo'}">${x.xi.length} titulares${u.length?` + ${u.length} sin datos`:''}${gk!==1&&x.xi.length?` · ${gk} arqueros`:''}</span><ol>${x.xi.map(p=>`<li>${esc(p.name)}</li>`).join('')}${u.map(n=>`<li><i>${esc(n)}</i> <small>(sin partidos en los datos de StatsHub: juega, pero sin proyección individual)</small></li>`).join('')}</ol>${x.bench.length?`<small>Banca reconocida: ${x.bench.length}</small>`:''}</div>`};
   box.innerHTML=`<div class="grid2">${col('h',R.fx.h.name)}${col('a',R.fx.a.name)}</div>
+    ${P.res.fz&&P.res.fz.length?`<p class="foot">Nombres escritos distinto, emparejados por parecido: ${esc(P.res.fz.map(([a,b])=>a+' → '+b).join(', '))}. Revisa que estén bien.</p>`:''}
     ${P.miss.length?`<p class="foot">No reconocí (no están en los datos recientes de StatsHub, o el nombre es muy distinto): ${esc([...new Set(P.miss)].slice(0,14).join(', '))}. Un titular sin datos no tendrá proyección individual.</p>`:''}
-    ${[P.res.h,P.res.a].some(x=>x.xi.length&&x.xi.length!==11)?'<p class="foot"><b>Revisa:</b> un equipo no tiene 11 titulares reconocidos. Si la casa los muestra en otro orden, copia solo la parte de los titulares de cada equipo.</p>':''}`;
+    ${[P.res.h,P.res.a].some(x=>x.xi.length&&x.xi.length+(x.unk||[]).length!==11)?'<p class="foot"><b>Revisa:</b> un equipo no tiene 11 titulares reconocidos. Si la casa los muestra en otro orden, copia solo la parte de los titulares de cada equipo.</p>':''}`;
   return P}
 function openLu(){const R=S.result;if(!R)return;document.getElementById('luFor').textContent=R.fx.h.name+' vs '+R.fx.a.name;document.getElementById('luText').value='';document.getElementById('luPrev').innerHTML='';document.getElementById('luDialog').showModal()}
 document.getElementById('luText').addEventListener('input',luPreview);
 document.getElementById('luCancel').onclick=()=>document.getElementById('luDialog').close();
 document.getElementById('luDel').onclick=()=>{try{localStorage.removeItem('cj:mlu:'+S.result.fx.id)}catch(e){}document.getElementById('luDialog').close();S.result=analyzeData(dataFor(S.result.fx),S.result.fx);renderAnalysis()};
 document.getElementById('luSave').onclick=()=>{const P=luPreview();if(!P)return;const R=S.result,O=store.get('cj:mlu:'+R.fx.id)||{};
-  [['h',R.fx.h.id],['a',R.fx.a.id]].forEach(([sd,id])=>{const x=P.res[sd];if(x.xi.length>=9)O[id]={xi:x.xi.map(p=>p.id),src:'Betano',ts:Date.now(),nm:Object.fromEntries(x.xi.map(p=>[p.id,[p.name,p.pos]]))}});
+  [['h',R.fx.h.id],['a',R.fx.a.id]].forEach(([sd,id])=>{const x=P.res[sd];if(x.xi.length>=9)O[id]={xi:x.xi.map(p=>p.id),unk:x.unk||[],src:'Betano',ts:Date.now(),nm:Object.fromEntries(x.xi.map(p=>[p.id,[p.name,p.pos]]))}});
   if(![P.res.h,P.res.a].some(x=>x.xi.length>=9)){document.getElementById('luPrev').insertAdjacentHTML('afterbegin','<div class="msg err">No reconocí al menos 9 titulares de ningún equipo.</div>');return}
   store.set('cj:mlu:'+R.fx.id,O);document.getElementById('luDialog').close();S.result=analyzeData(dataFor(R.fx),R.fx);renderAnalysis()};
 function openOdds(){

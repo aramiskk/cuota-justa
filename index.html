@@ -69,6 +69,7 @@ button{cursor:pointer}
 .msg{border-radius:6px;padding:.7rem .9rem;margin:.6rem 0;font-size:.9rem}
 .msg.err{background:var(--warn-soft);color:var(--warn)}
 .msg.note{background:var(--amber-soft);color:var(--amber)}
+.msg.favrisk ul{margin:.4rem 0 .4rem 1.1rem;padding:0}.msg.favrisk li{margin:.15rem 0}
 .loading{color:var(--muted);padding:2rem 0}
 /* Encabezado del partido */
 .match{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1.2rem 1.4rem;margin-bottom:1rem}
@@ -588,8 +589,8 @@ window.addEventListener('mouseover',over,true);T.forEach(function(t){window.addE
           var L1={id:e.id,ts:+e.timeStartTimestamp,h:x.homeTeam.id,a:x.awayTeam.id};
           if(+e.timeStartTimestamp<f.ts){if(nt&&e.status==='finished'){L1.gh=nt[0];L1.ga=nt[1];f.leg1=L1}else f.leg1p=L1}else f.leg2=L1});
       });
-      var near={};POOL.forEach(function(x){if(!x.homeTeam||!x.awayTeam||!x.events)return;[[x.homeTeam.id,x.awayTeam.name],[x.awayTeam.id,x.homeTeam.name]].forEach(function(p){(near[p[0]]=near[p[0]]||[]).push([+x.events.timeStartTimestamp,(x.tournaments&&x.tournaments.name)||'',p[1],x.events.id])})});
-      fx.forEach(function(f){if(f.fin)return;var nb=function(id){return(near[id]||[]).filter(function(r){return r[3]!==f.id&&Math.abs(r[0]-f.ts)<=4*86400}).filter(function(r,i,a){return a.findIndex(function(z){return z[3]===r[3]})===i}).sort(function(a,b){return a[0]-b[0]}).map(function(r){return r.slice(0,3)})};f.near={h:nb(f.h.id),a:nb(f.a.id)}});
+      var near={};POOL.forEach(function(x){if(!x.homeTeam||!x.awayTeam||!x.events)return;[[x.homeTeam.id,x.awayTeam.name,1],[x.awayTeam.id,x.homeTeam.name,0]].forEach(function(p){(near[p[0]]=near[p[0]]||[]).push([+x.events.timeStartTimestamp,(x.tournaments&&x.tournaments.name)||'',p[1],x.events.id,p[2]])})});
+      fx.forEach(function(f){if(f.fin)return;var nb=function(id){return(near[id]||[]).filter(function(r){return r[3]!==f.id&&Math.abs(r[0]-f.ts)<=4*86400}).filter(function(r,i,a){return a.findIndex(function(z){return z[3]===r[3]})===i}).sort(function(a,b){return a[0]-b[0]}).map(function(r){return[r[0],r[1],r[2],r[4]]})};f.near={h:nb(f.h.id),a:nb(f.a.id)}});
     }
     var RP=((PAST&&PAST.data)||[]).concat(WIN||[]);
     fx.forEach(function(f){if(f.ref)return;var x=RP.find(function(x){return x.events&&x.events.id===f.id});var r=refOf(x);if(r)f.ref=r});
@@ -925,6 +926,10 @@ const DSC={};function loadDSc(lg){if(!(lg in DSC))DSC[lg]=loadDS(lg);return DSC[
 function loadDS(lg){const D=store.get('cj:ds:'+lg);return D&&typeof pruneArchive==='function'?pruneArchive(D):D}
 
 /* ===================== Modelo ===================== */
+/* Corrección de Dixon y Coles (1997): calcular los goles de cada equipo por separado subestima los marcadores bajos
+   (0-0 y 1-1) y sobreestima el 1-0 y 0-1, así que subestima los empates. ρ≈-0,11 es el valor típico de las ligas europeas. */
+const DC_RHO=-0.11;
+function dcTau(i,j,h,a){if(i>1||j>1)return 1;const r=DC_RHO;return Math.max(0,i===0&&j===0?1-h*a*r:i===0&&j===1?1+h*r:i===1&&j===0?1+a*r:1-r)}
 function pois(k,l){let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f}
 function pAtLeast(l,k){let c=0;for(let i=0;i<k;i++)c+=pois(i,l);return Math.min(.999,Math.max(0,1-c))}
 /* Remates por equipo y por partido: binomial negativa (varianza = media + media²/r). r estimado de ligas top:
@@ -1212,7 +1217,7 @@ function marketLambda(M,totPrior){
   let best=null;
   for(let h=.15;h<=4.6;h+=.05)for(let a=.15;a<=4.6;a+=.05){
     const ph=[],pa=[];for(let k=0;k<=10;k++){ph.push(pois(k,h));pa.push(pois(k,a))}
-    let wH=0,wD=0,loss=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=ph[i]*pa[j];if(i>j)wH+=p;else if(i===j)wD+=p}
+    let wH=0,wD=0,loss=0;for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=ph[i]*pa[j]*dcTau(i,j,h,a);if(i>j)wH+=p;else if(i===j)wD+=p}
     if(pH!=null){const wA=1-wH-wD;loss+=(wH-pH)**2+(wD-pD)**2+(wA-pA)**2}
     lines.forEach(L=>{const t=h+a,k=Math.floor(L.l);let c=0;for(let i=0;i<=k;i++)c+=pois(i,t);loss+=2*((1-c)-L.po)**2});
     if(!lines.length&&totPrior)loss+=.002*(h+a-totPrior)**2;
@@ -1262,7 +1267,7 @@ function analyzeData(D,fx){
   const u={lamH,lamA};
   const cf=calFactors(src);
   if(cf&&src!=='mercado'){lamH*=cf.fG;lamA*=cf.fG}
-  const M=11,m=[];for(let i=0;i<M;i++){m.push([]);for(let j=0;j<M;j++)m[i].push(pois(i,lamH)*pois(j,lamA))}
+  const M=11,m=[];for(let i=0;i<M;i++){m.push([]);for(let j=0;j<M;j++)m[i].push(pois(i,lamH)*pois(j,lamA)*dcTau(i,j,lamH,lamA))}
   let pH=0,pD=0,pA=0,btts=0,o15=0,o25=0,o35=0;const scores=[];
   for(let i=0;i<M;i++)for(let j=0;j<M;j++){const p=m[i][j];
     if(i>j)pH+=p;else if(i===j)pD+=p;else pA+=p;
@@ -1302,9 +1307,47 @@ function analyzeData(D,fx){
   proj.h.saves=Math.max(.3,proj.a.sot-lamA*.95);proj.a.saves=Math.max(.3,proj.h.sot-lamH*.95);
   const clH=D.nt&&D.teams[fx.h.id]?D.teams[fx.h.id].players:null,clA=D.nt&&D.teams[fx.a.id]?D.teams[fx.a.id].players:null;
   const hPl=playerModel(hG,proj.h,avgOf(hG,'poss'),luH&&luH.xi,luH&&luH.conf,luH&&luH.nm,clH),aPl=playerModel(aG,proj.a,avgOf(aG,'poss'),luA&&luA.xi,luA&&luA.conf,luA&&luA.nm,clA);
-  return{lg:D.league,fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,refS:refF?refStats(fx.ref,refLA):null,pH,pD,pA,btts,o15,o25,o35,
+  const R0={lg:D.league,fx,hG,aG,hForm,aForm,luH,luA,hP,aP,lamH,lamA,src,lamB,mkt,lvH,lvA,eH,eA,eloS,u,cf,HA,sqH,sqA,nSplit,fem,KR,aggD,cupX,refF,refLA,refS:refF?refStats(fx.ref,refLA):null,pH,pD,pA,btts,o15,o25,o35,
     csH:m.reduce((s,r)=>s+r[0],0),csA:m[0].reduce((s,x)=>s+x,0),scores:scores.slice(0,6),proj,hPl,aPl};
+  try{R0.fav=favRisk(D,R0)}catch(e){R0.fav=null}
+  return R0;
 }
+/* ===== Favorito con riesgo de no ganar =====
+   No se usa la "fama" del equipo (la cuota ya la incluye y las rachas de 10-20 partidos son en su mayoría azar),
+   sino señales medibles de este partido que hacen más probable el empate o la sorpresa. */
+const FAV_MAXODD=1.5,FAV_MINP=.64;
+function favRisk(D,R){
+  const fx=R.fx,T=loadTO(fx.id)||{},bk=['betano','bet365'].find(b=>T[b]&&T[b]['res:h']&&T[b]['res:a'])||null;
+  const oddOf=sd=>bk?T[bk]['res:'+sd]:null;let side=null;
+  ['h','a'].forEach(sd=>{const p=sd==='h'?R.pH:R.pA,o=oddOf(sd);if(o?o<=FAV_MAXODD:p>=FAV_MINP)side=sd});
+  if(!side)return null;
+  const fn=side==='h'?fx.h.name:fx.a.name,on=side==='h'?fx.a.name:fx.h.name,G=side==='h'?R.hG:R.aG,O=side==='h'?R.aG:R.hG,sig=[];
+  const tot=R.lamH+R.lamA,n1=x=>x.toFixed(1).replace('.',','),sg=x=>(x>0?'+':'')+n1(x);
+  if(tot<2.3)sig.push(`Se esperan pocos goles (${n1(tot)} en total): con marcadores cortos, un solo gol del rival alcanza para empatar.`);
+  const g=G.filter(x=>!x.prev&&x.gf!=null&&x.ga!=null&&x.xg!=null&&x.xga!=null).slice(0,10);
+  if(g.length>=6){const n=g.length,gf=g.reduce((a,x)=>a+x.gf,0),ga=g.reduce((a,x)=>a+x.ga,0),xg=g.reduce((a,x)=>a+x.xg,0),xga=g.reduce((a,x)=>a+x.xga,0);
+    if((gf-xg)/n<=-.3)sig.push(`${fn} convierte menos de lo que genera: ${gf} goles con ${n1(xg)} de xG en sus últimos ${n} partidos.`);
+    if(((gf-ga)-(xg-xga))/n>=.5)sig.push(`${fn} viene sacando mejores resultados de lo que merece por juego: diferencia de gol ${gf-ga>0?'+':''}${gf-ga} con diferencia de xG ${sg(xg-xga)} en ${n} partidos. Lo habitual es que eso se corrija.`)}
+  const o=O.filter(x=>!x.prev&&x.gf!=null&&x.ga!=null).slice(0,10);
+  if(o.length>=6){const dr=o.filter(x=>x.gf===x.ga).length;if(dr/o.length>=.4)sig.push(`${on} empató ${dr} de sus últimos ${o.length} partidos.`);
+    const ox=o.filter(x=>x.xga!=null);if(ox.length>=6){const xa=ox.reduce((a,x)=>a+x.xga,0)/ox.length;if(xa<=1)sig.push(`${on} concede pocas ocasiones: ${n1(xa)} de xG en contra por partido en sus últimos ${ox.length}.`)}}
+  const nr=(fx.near&&fx.near[side]||[]).filter(r=>!/Friendl|Amistos/i.test(r[1]));
+  const prevAway=nr.find(r=>{const dd=(r[0]-fx.ts)/86400;return dd<0&&dd>=-4&&r[3]===0});
+  if(side==='a'&&prevAway)sig.push(`${fn} jugó de visita hace ${Math.round((fx.ts-prevAway[0])/86400)} días (${compShort({comp:prevAway[1]})}) y vuelve a jugar de visita: en 20 temporadas, es el caso en que los equipos de Champions ganan menos sus partidos de liga.`);
+  const nextBig=nr.find(r=>{const dd=(r[0]-fx.ts)/86400;return dd>0&&dd<=4&&/Champions|Libertadores|Europa League|Conference|Copa del Rey|FA Cup|DFB|Coppa|Coupe de France|Final/i.test(r[1])});
+  if(nextBig)sig.push(`${fn} juega ${compShort({comp:nextBig[1]})} en ${Math.round((nextBig[0]-fx.ts)/86400)} días: puede guardar titulares.`);
+  try{const I=stakeInfo(D,fx);if(I&&!I.early){const me=I.out.find(x=>x.name===fn),ot=I.out.find(x=>x.name===on);
+    if(me&&me.dead)sig.push(`${fn} ya no se juega nada en la tabla.`);
+    if(ot&&ot.items.some(x=>(x.k==='rel'||x.k==='po')&&x.sw>=.1))sig.push(`${on} pelea el descenso y este resultado le cambia mucho sus opciones.`)}}catch(e){}
+  const p=side==='h'?R.pH:R.pA;
+  return{side,fn,on,p,pD:R.pD,pL:side==='h'?R.pA:R.pH,odd:oddOf(side),bk,dc:bk?T[bk]['dc:'+side+'d']||null:null,sig,level:sig.length>=2?2:sig.length?1:0};
+}
+function favWarn(R,key){const F=R&&R.fav;return F&&F.level&&key==='res:'+F.side?F:null}
+function favTag(F){return F?`<span class="chip ${F.level>=2?'lo':'mid'}" title="${esc(F.sig.join(' '))}">⚠ Favorito con ${F.level>=2?'riesgo alto':'riesgo'} de no ganar</span>`:''}
+function favBox(R){const F=R.fav;if(!F||!F.level)return'';
+  return`<div class="msg err favrisk"><b>${F.level>=2?'Favorito con riesgo alto de no ganar':'Atención con el favorito'}:</b> ${esc(F.fn)} gana con ${pct(F.p)}${F.odd?` (paga ${F.odd.toFixed(2)} en ${esc(bookName(F.bk))})`:''}, pero el empate tiene ${pct(F.pD)} y la derrota ${pct(F.pL)}. Es decir, no gana aproximadamente 1 de cada ${Math.max(2,Math.round(1/(1-F.p)))} veces.
+    <ul>${F.sig.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    Alternativa más segura: ${esc(F.fn)} o empate${F.dc?` paga <b>${F.dc.toFixed(2)}</b> en ${esc(bookName(F.bk))}`:` (cuota justa ${fair(F.p+F.pD)})`}.${F.level>=2?' En los bet builders, las apuestas recomendadas y la combinada grande la app no usa su victoria.':''}</div>`}
 
 
 /* ===================== Combinadas soñadoras ===================== */
@@ -1653,12 +1696,12 @@ function recommendBets(R,OL){
     else if(f==='btts'){const o=TL.find(y=>y.book===t.book&&y.key==='btts:'+(x==='y'?'n':'y'));if(o)set=[t.odd,o.odd]}
     else if(f==='res'){const r=['h','d','a'].map(k=>TL.find(y=>y.book===t.book&&y.key==='res:'+k));if(r.every(Boolean))set=[t.odd,...r.filter(y=>y.key!==t.key).map(y=>y.odd)]}
     if(!set)return 1/(t.odd*1.06);const inv=set.map(o=>1/o),sum=inv.reduce((a,b)=>a+b,0);return inv[0]/sum};
-  TL.forEach(t=>{if(t.odd<REC.minOdd||t.odd>REC.maxOdd||t.pr<REC.minP)return;const q=pairQ(t),pc=REC.wModel*t.pr+(1-REC.wModel)*q,edge=pc*t.odd-1;if(edge<REC.minEdge||t.pr>q*REC.maxRatio)return;
+  TL.forEach(t=>{if(t.odd<REC.minOdd||t.odd>REC.maxOdd||t.pr<REC.minP)return;const FW=favWarn(R,t.key);if(FW&&FW.level>=2)return;const q=pairQ(t),pc=REC.wModel*t.pr+(1-REC.wModel)*q,edge=pc*t.odd-1;if(edge<REC.minEdge||t.pr>q*REC.maxRatio)return;
     const[f,x]=t.key.split(':');let why='';const sb=/^(.+)[OU]$/.test(f)?splitBase(f.slice(0,-1)):null;
     if(sb){const mu=muOf(R,sb.base,sb.side),u=sb.base==='k'?'tarjetas':SBASE[sb.base];if(mu!=null)why=`El modelo proyecta ${sb.base==='pa'?Math.round(mu):f1x(mu)} ${u}${sb.side?' de '+(sb.side==='h'?R.fx.h.name:R.fx.a.name):''}; la línea es ${String(+x-.5).replace('.',',')}.`}
     else if(f==='res'||f==='dc')why=`Modelo: ${R.fx.h.name} ${pct(R.pH)}, empate ${pct(R.pD)}, ${R.fx.a.name} ${pct(R.pA)}; goles esperados ${f1x(R.lamH)}–${f1x(R.lamA)}.`;
     else if(f==='btts')why=`Goles esperados ${f1x(R.lamH)}–${f1x(R.lamA)}.`;
-    out.push({kind:'team',fam:f.replace(/[OU]$/,''),label:t.label,book:t.book,odd:t.odd,pr:t.pr,q,pc,edge,why,key:t.key})});
+    out.push({warn:FW,kind:'team',fam:f.replace(/[OU]$/,''),label:t.label,book:t.book,odd:t.odd,pr:t.pr,q,pc,edge,why,key:t.key})});
   (OL&&OL.legs||[]).forEach(l=>{if(l.odd<REC.minOdd||l.odd>REC.maxOdd||l.pr<REC.minP||l.p.role==='Suplente'||l.p.noData)return;
     const q=1/(l.odd*1.08),pc=REC.wModel*l.pr+(1-REC.wModel)*q,edge=pc*l.odd-1;if(edge<REC.minEdge||l.pr>q*REC.maxRatio)return;
     const lam=(l.p.slotLam||l.p.lam)[l.mk],u=(MARKETS[l.mk]||{}).unit||'';
@@ -1720,7 +1763,7 @@ function bbPool(R,book){
     else if(f==='res'){const r=['h','d','a'].map(k=>TL.find(y=>y.key==='res:'+k));if(r.every(Boolean))set=[t.odd,...r.filter(y=>y.key!==t.key).map(y=>y.odd)]}
     if(!set)return 1/(t.odd*1.06);const inv=set.map(o=>1/o);return inv[0]/inv.reduce((a,b)=>a+b,0)};
   const out=[];
-  TL.forEach(t=>{if(t.odd<1.12||t.odd>4||t.pr<.35)return;const q=q2(t);if(t.pr>q*2)return;out.push({type:'team',key:t.key,label:t.label,odd:t.odd,pr:t.pr,pc:.65*t.pr+.35*q})});
+  TL.forEach(t=>{if(t.odd<1.12||t.odd>4||t.pr<.35)return;const FW=favWarn(R,t.key);if(FW&&FW.level>=2)return;const q=q2(t);if(t.pr>q*2)return;out.push({warn:FW,type:'team',key:t.key,label:t.label,odd:t.odd,pr:t.pr,pc:.65*t.pr+.35*q})});
   OL.forEach(l=>{if(l.odd<1.12||l.odd>4.5||l.pr<.3||l.p.noData||(hasLu?l.p.role!=='Titular':l.p.role==='Suplente')||!plMkOK(R,l.mk)||(l.p.flags&&l.p.flags(l.mk)==='irr'))return;const q=1/(l.odd*1.08);if(l.pr>q*2)return;
     out.push({type:'pl',p:l.p,side:l.side,mk:l.mk,k:l.k,label:legTxt(l),odd:l.odd,pr:l.pr,pc:.65*l.pr+.35*q})});
   // por mercado, las 2 líneas con mejor valor conservador
@@ -1748,7 +1791,7 @@ function bbPick(C,T){const w=C.combos.filter(o=>o.est>=T*.85&&o.est<=T*1.25);if(
   const good=w.filter(o=>o.evc>=.97);const pool=good.length?good:w;return pool.sort((a,b)=>b.pC-a.pC||b.evc-a.evc)[0]}
 function bbCardHtml(C,o,T){const L=o.idx.map(i=>C.legs[i]);
   return`<li><div><b>Cuota objetivo ${T}</b> · estimada en Crear apuesta <b>~${o.est.toFixed(1).replace('.',',')}</b>
-    <ul class="bblegs">${L.map(l=>`<li>${esc(l.label)} <small>${l.odd.toFixed(2)} · modelo ${pct(l.pr)}</small></li>`).join('')}</ul>
+    <ul class="bblegs">${L.map(l=>`<li>${esc(l.label)} <small>${l.odd.toFixed(2)} · modelo ${pct(l.pr)}</small> ${favTag(l.warn)}</li>`).join('')}</ul>
     <small>Probabilidad de que salgan todas: modelo ${pct(o.p)}, conservadora ${pct(o.pC)} · valor esperado ${o.evc>=1?'+':''}${Math.round((o.evc-1)*100)}%. Producto simple de cuotas ${L.reduce((a,l)=>a*l.odd,1).toFixed(2)}: la casa paga menos cuando las selecciones van juntas.</small></div>${oddBtn(L.map(l=>l.label).join(' + '),o.p,2)}</li>`}
 function blockBB(R){
   if(!isMainLg(R.lg))return'';const book='betano';
@@ -1798,7 +1841,7 @@ function renderBig(){
       const picks=list.map((m,i)=>({m,c:m.cands[best.pick[i]]})),tot=picks.reduce((a,x)=>a*x.c.est,1),pr=picks.reduce((a,x)=>a*x.c.p,1),prc=Math.exp(best.lp);
       out.innerHTML=`<div class="msg note"><b>Cuota total ~${tot.toFixed(1).replace('.',',')}</b> con ${picks.length} partidos · probabilidad: modelo ${(pr*100).toFixed(1).replace('.',',')}%, conservadora ${(prc*100).toFixed(1).replace('.',',')}% · valor esperado ${prc*tot>=1?'+':''}${Math.round((prc*tot-1)*100)}%.${list.length<ch.length?` ${ch.length-list.length} partido(s) quedaron fuera por no tener selecciones con valor.`:''}</div>
       <ul class="picks bb">${picks.map(({m,c})=>`<li><div><button class="linkbtn" data-open="${esc(m.x.lg+'|'+m.x.f.id)}">${esc(m.x.f.h.name)} vs ${esc(m.x.f.a.name)}</button> <small style="display:inline">${fmtTime(m.x.f.ts*1000)}</small>
-        <ul class="bblegs">${c.legs.map(l=>`<li>${esc(l.label)} <small>${l.odd.toFixed(2)}</small></li>`).join('')}</ul>
+        <ul class="bblegs">${c.legs.map(l=>`<li>${esc(l.label)} <small>${l.odd.toFixed(2)}</small> ${favTag(l.warn)}</li>`).join('')}</ul>
         <small>${c.legs.length>1?'Bet builder · cuota estimada en Crear apuesta':'Apuesta simple · cuota'} <b>${c.est.toFixed(2)}</b> · probabilidad ${pct(c.p)} (conservadora ${pct(c.pC)})</small></div></li>`).join('')}</ul>
       <p class="foot">Los bet builders tienen precio estimado: confirma cada uno en Crear apuesta de Betano antes de sumarlo al cupón; si el precio real es menor, la cuota total también lo será.</p>`},30)};
 }
@@ -1807,7 +1850,7 @@ function blockRec(R,OL){
   const L=recommendBets(R,OL);
   return`<section class="block" id="recs"><h2>Apuestas recomendadas</h2>
   <p class="sub">Cruzan las proyecciones del modelo con las cuotas reales importadas. Solo cuotas entre ${REC.minOdd.toFixed(2).replace('.',',')} y ${REC.maxOdd}, con ventaja aun usando una probabilidad conservadora (65% modelo, 35% lo que dice el mercado sin su margen). Una por mercado, ordenadas por ventaja ajustada al riesgo. Se descartan las que el modelo ve más del doble de probables que la casa: diferencias así suelen ser un dato que el modelo no tiene (lesión, rotación, rol) más que un error de la casa.</p>
-  ${L.length?`<ul class="picks">${L.map(x=>`<li><div><b>${esc(x.label)}</b> <span class="chip ${x.conf==='Alta'?'hi':x.conf==='Media'?'mid':'lo'}">Confianza ${x.conf.toLowerCase()}</span>
+  ${L.length?`<ul class="picks">${L.map(x=>`<li><div><b>${esc(x.label)}</b> <span class="chip ${x.conf==='Alta'?'hi':x.conf==='Media'?'mid':'lo'}">Confianza ${x.conf.toLowerCase()}</span>${favTag(x.warn)}
     <small>${bookName(x.book)} paga <b>${x.odd.toFixed(2)}</b> · modelo ${pct(x.pr)} · mercado sin margen ${pct(x.q)} · conservadora ${pct(x.pc)} · ventaja ${x.edge>=0?'+':''}${Math.round(x.edge*100)}%. ${esc(x.why)}</small></div>${oddBtn(x.label,x.pr,0)}</li>`).join('')}</ul>`
     :'<p class="foot">Con las cuotas importadas no hay apuestas que cumplan los criterios: o la casa paga lo justo, o la ventaja está en cuotas demasiado bajas o demasiado altas.</p>'}
   </section>`;
@@ -2569,6 +2612,7 @@ function renderAnalysisInner(){
       <div class="h" style="flex:${wH}">${pct(R.pH)}</div><div class="d" style="flex:${wD}">${pct(R.pD)}</div><div class="a" style="flex:${wA}">${pct(R.pA)}</div>
     </div>
     <div class="barlab"><span>Gana ${esc(fx.h.name)}</span><span>Empate</span><span>Gana ${esc(fx.a.name)}</span></div>
+    ${favBox(R)}
     <div class="controls">
       <label>Partidos a considerar<select id="ctlN">${[4,5,6,8,10].filter(n=>n<=maxN).map(n=>`<option${n===S.N?' selected':''}>${n}</option>`).join('')}</select></label>
       <label>Peso del factor formación: <span id="alphaVal">${S.alpha.toFixed(1)}</span><input id="ctlAlpha" type="range" min="0" max="3" step="0.5" value="${S.alpha}"></label>
